@@ -10,6 +10,8 @@
   // Runs the app near the database, because each page makes several queries.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
+  // Understands speech when there is no ANTHROPIC_API_KEY.
+  "ai": { "binding": "AI" },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",

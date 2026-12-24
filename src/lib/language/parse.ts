@@ -4,7 +4,7 @@ import { unitFromWord } from "./units";
 
 /*
  * The built-in interpreter. It needs no network and no API key, and it is what
- * the app falls back to when Claude is not configured or cannot be reached.
+ * the app falls back to when no AI is configured or cannot be reached.
  */
 
 const MONEY = new Set(["shillings", "shilling", "bob", "ksh", "kes", "sh", "kshs", "shs", "shilingi", "sarafu"]);

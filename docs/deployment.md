@@ -25,9 +25,19 @@ Any PostgreSQL works. For Supabase, copy the **Transaction pooler** string and a
 3. Run `npm run cf:deploy`, or connect the repository under **Workers Builds** with the build command `npm ci && npm run cf:build` and the deploy command `npx opennextjs-cloudflare deploy`.
 4. Open `/api/health`. It shows `{"ok":true}` when the database is ready.
 
-Add secrets in the Worker's **Settings > Variables and Secrets**, or with `npx wrangler secret put NAME`. `ANTHROPIC_API_KEY` lets Claude interpret speech. Without it, the built-in English and Kiswahili parser does the work. `.env.example` lists every setting, and `DATABASE_URL` is not needed when Hyperdrive is set up.
+Add secrets in the Worker's **Settings > Variables and Secrets**, or with `npx wrangler secret put NAME`. `.env.example` lists every setting, and `DATABASE_URL` is not needed when Hyperdrive is set up.
 
-To try the Workers build on your computer, start PostgreSQL, set `localConnectionString` in `wrangler.jsonc`, and run `npm run cf:preview`.
+### Which AI understands speech
+
+- **Workers AI** is the default on Cloudflare and needs no key. It uses the `AI` binding in `wrangler.jsonc`, and Cloudflare charges the account for use above the free daily allowance.
+- **Claude** takes over when you add `ANTHROPIC_API_KEY`, except in practice shops.
+- **The built-in parser** does the work when neither is available, and whenever an AI call fails.
+
+Each shop may make 300 AI calls a day (`AI_DAILY_LIMIT`). A practice shop may make 40, and all practice shops together 2,000.
+
+Cloudflare retires models from time to time. If the logs show `Workers AI model ... failed`, choose a current one in `src/lib/ai.ts`.
+
+To try the Workers build on your computer, start PostgreSQL, set `localConnectionString` in `wrangler.jsonc`, and run `npm run cf:preview`. Sign in with `npx wrangler login` first, because Workers AI always runs on Cloudflare.
 
 Use the Workers Paid plan. Checking a password is slow on purpose and can go over the free plan's processor limit.
 
@@ -46,5 +56,5 @@ Replies wait for the owner unless they turn on automatic answers. WhatsApp allow
 ## Before real shops use it
 
 - Check the database's backup and restore settings. Neon's free plan keeps only a few hours of history.
-- Publish a privacy notice. Sales records and customer phone numbers are personal data under Kenya's Data Protection Act.
+- Publish a privacy notice. It must say that spoken sentences, product names and customer messages are sent to an AI service. Sales records and customer phone numbers are personal data under Kenya's Data Protection Act.
 - Add a password reset.

@@ -36,20 +36,20 @@ Everything can also be done by typing, by touch or with a keyboard, on the Stock
 
 ```
  voice > browser speech recognition > text
- text  > Claude, or the built-in parser > one command, such as "record sale"
+ text  > AI, or the built-in parser > one command, such as "record sale"
  command > code checks products, stock and amounts > "Shall I save it?"
  yes > one database transaction > spoken reply
 ```
 
-- **AI understands, code decides.** Claude only turns speech into a command. It never sees sales figures and never writes to the database. Every amount the owner hears is calculated by code from saved records.
+- **AI understands, code decides.** The AI only turns speech into a command. It never sees sales figures and never writes to the database. Every amount the owner hears is calculated by code from saved records.
 - **Nothing is saved by accident.** Changes are read back first. A repeated "yes" or a resent request is saved once. Stock cannot go below zero. Sales, stock changes and expenses can be undone and stay visible in the history.
-- **It keeps working without AI.** With no Claude key, or when Claude cannot be reached, a built-in parser handles the commands above.
+- **It keeps working without AI.** When no AI is set up or it cannot be reached, a built-in parser handles the commands above.
 
 | Part | Technology |
 |---|---|
 | Interface | Next.js, React, TypeScript |
 | Database | PostgreSQL: Neon when hosted, embedded PGlite on your computer |
-| Understanding | Claude API, with a built-in parser as backup |
+| Understanding | Cloudflare Workers AI, or the Claude API when a key is set, with a built-in parser as backup |
 | Speech | The browser's own speech recognition and voices |
 | Customer messages | WhatsApp Cloud API |
 
