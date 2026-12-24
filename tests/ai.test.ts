@@ -58,6 +58,7 @@ it("uses Claude's reading, and the built-in parser when Claude fails or the dail
 
 it("uses Workers AI without a Claude key, then its second model, then the built-in parser", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "");
+  vi.stubEnv("AI_DAILY_LIMIT", "10");
   const { interpret } = await import("@/lib/ai");
   const shop = await testShop(db);
   const other = await testShop(db);
@@ -90,4 +91,6 @@ it("uses Workers AI without a Claude key, then its second model, then the built-
   calls.length = 0; working = 1; heard = { ...heard, intent: "unknown", items: [] };
   expect(await interpret(db, other, "jana nilipata faida gani", products)).toEqual({ intent: "sales_summary", period: "yesterday" });
   expect(await interpret(db, other, "nimeuza sukari mbili", products)).toEqual({ intent: "unknown" });
+  heard = { ...heard, intent: "past_date" };
+  expect(await interpret(db, other, "jana nilipata faida gani", products)).toEqual({ intent: "sales_summary", period: "yesterday" });
 });

@@ -197,7 +197,8 @@ export async function interpret(db: Queryable, business: Business, text: string,
   if (ask) {
     try {
       const command = toCommand(await ask(Heard, INTERPRET, `Products in the shop:\n${shopList(products) || "(none yet)"}\n\nThe owner said:\n${text}`));
-      if (command.intent !== "unknown") return command;
+      // "What did I earn yesterday?" is sometimes mistaken for an entry with a past date.
+      if (command.intent !== "unknown" && command.intent !== "past_date") return command;
       // The parser may still recognise a question. It may not turn a sentence the AI rejected into a change.
       const parsed = parseCommand(text);
       return QUESTIONS.has(parsed.intent) ? parsed : command;
