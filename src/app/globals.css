@@ -1,0 +1,186 @@
+/*
+ * The talk button borrows its yellow and raised dots from tactile paving, the
+ * ground surface that tells blind and low-vision people where to go. Yellow is
+ * reserved for that one job: wherever it appears, it means "speak here".
+ */
+:root {
+  --ground: #f3f6f8;
+  --surface: #ffffff;
+  --ink: #10161d;
+  --quiet: #46525f;
+  --line: #7a8794;
+  --action: #0b3f7d;
+  --on-action: #ffffff;
+  --speak: #ffc61a;
+  --on-speak: #10161d;
+  --good: #0c5a33;
+  --bad: #a01616;
+  --focus: #0b3f7d;
+  --radius: 0.5rem;
+  font-size: 112.5%;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --ground: #10161d;
+  --surface: #1b242e;
+  --ink: #f1f5f8;
+  --quiet: #b8c4cf;
+  --line: #7f8d9a;
+  --action: #a9d0ff;
+  --on-action: #10161d;
+  --good: #8fe0b4;
+  --bad: #ffb3ad;
+  --focus: #ffc61a;
+  color-scheme: dark;
+}
+[data-theme="contrast"] {
+  --ground: #000000;
+  --surface: #000000;
+  --ink: #ffffff;
+  --quiet: #ffffff;
+  --line: #ffffff;
+  --action: #ffffff;
+  --on-action: #000000;
+  --speak: #ffe100;
+  --on-speak: #000000;
+  --good: #ffffff;
+  --bad: #ffe100;
+  --focus: #ffe100;
+  color-scheme: dark;
+}
+[data-size="large"] { font-size: 143.75%; }
+[data-size="largest"] { font-size: 187.5%; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: "Atkinson Hyperlegible Next", Verdana, sans-serif;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0 0 0.6em; text-wrap: balance; }
+h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0 0 1em; max-width: 38em; }
+a { color: var(--action); text-underline-offset: 0.2em; }
+ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: 0.2rem; }
+.skip { position: absolute; left: 0.5rem; top: -10rem; z-index: 10; padding: 0.75rem 1rem; background: var(--surface); }
+.skip:focus { top: 0.5rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.quiet { color: var(--quiet); }
+.good { color: var(--good); font-weight: 700; }
+.bad { color: var(--bad); font-weight: 700; }
+
+.wrap { width: min(68rem, 100%); margin-inline: auto; padding: 1.25rem 1rem 4rem; }
+.narrow { max-width: 34rem; }
+.stack > * + * { margin-top: 1.25rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.between { justify-content: space-between; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; }
+
+/* Controls: every target is at least 48 px tall. */
+button, .button, input, select, textarea { font: inherit; color: inherit; }
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 3rem; padding: 0.5rem 1.15rem; cursor: pointer; text-decoration: none; text-align: center;
+  background: var(--surface); color: var(--action); font-weight: 700;
+  border: 2px solid var(--action); border-radius: var(--radius);
+}
+button:hover, .button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.primary { background: var(--action); color: var(--on-action); }
+.danger { color: var(--bad); border-color: var(--bad); }
+button[aria-disabled="true"] { cursor: progress; opacity: 0.75; }
+label, legend { font-weight: 700; }
+.field > label { display: block; margin-bottom: 0.25rem; }
+.field .hint { margin: 0 0 0.35rem; }
+.field .error { margin: 0.35rem 0 0; }
+input:not([type="checkbox"], [type="radio"]), select, textarea {
+  width: 100%; min-height: 3rem; padding: 0.55rem 0.75rem;
+  background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius);
+}
+[aria-invalid="true"] { border-color: var(--bad) !important; }
+input[type="checkbox"], input[type="radio"] { width: 1.5rem; height: 1.5rem; flex: none; margin: 0.1rem 0 0; accent-color: var(--action); }
+.check { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.6rem 0; font-weight: 400; }
+.check strong { display: block; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.1rem; align-items: end; }
+
+/* Header */
+.bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar .inner { width: min(68rem, 100%); margin-inline: auto; padding: 0.6rem 1rem; }
+.brand { font-weight: 800; font-size: 1.15rem; margin: 0; }
+.menu { display: flex; flex-wrap: wrap; gap: 0 0.35rem; margin-top: 0.25rem; }
+.menu a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 0.7rem; color: var(--ink); text-decoration: none; border-bottom: 0.25rem solid transparent; }
+.menu a:hover { border-color: var(--line); }
+.menu a[aria-current="page"] { font-weight: 800; border-color: var(--action); }
+.notice { border-top: 1px solid var(--line); }
+.notice p { width: min(68rem, 100%); max-width: none; margin: 0 auto; padding: 0.5rem 1rem; }
+
+/* Talk */
+.talk { display: grid; gap: 1.5rem; }
+.speak {
+  position: relative; width: 100%; min-height: min(42vh, 20rem); padding: 1.5rem;
+  flex-direction: column; font-size: 1.6rem; font-weight: 800; line-height: 1.2;
+  color: var(--on-speak); border: 0.25rem solid var(--on-speak);
+  background-color: var(--speak);
+  background-image: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.6) 0 12%, rgb(0 0 0 / 0.13) 13% 30%, transparent 32%);
+  background-size: 2rem 2rem; background-repeat: round;
+  border-radius: 0.75rem;
+}
+.speak .label { background: var(--speak); padding: 0.4rem 1rem; border-radius: 0.5rem; }
+.speak:hover { text-decoration: none; }
+.speak[data-state="listening"] { background-color: var(--on-speak); border-color: var(--speak); background-image: none; color: var(--speak); }
+.speak[data-state="listening"] .label { background: none; }
+.speak svg { width: 3.5rem; height: 3.5rem; background: var(--speak); border-radius: 0.5rem; padding: 0.25rem; }
+.speak[data-state="listening"] svg { background: none; }
+[data-theme="contrast"] .speak { outline-color: #ffffff; }
+.heard { min-height: 1.6em; font-size: 1.1rem; margin: 0; }
+.reply { font-size: 1.35rem; line-height: 1.45; max-width: 32em; }
+.reply p { margin: 0; }
+.answers button { min-width: 8rem; min-height: 4rem; font-size: 1.25rem; }
+.examples { display: grid; gap: 0.6rem; }
+.examples button { width: 100%; justify-content: flex-start; text-align: left; font-weight: 400; color: var(--ink); border: 1px solid var(--line); }
+.log li + li { margin-top: 0.9rem; }
+.log p { margin: 0; }
+@media (min-width: 56rem) {
+  .talk { grid-template-columns: 3fr 2fr; align-items: start; gap: 2rem; }
+}
+
+/* Lists and figures */
+.lines > li { padding: 1rem 0; border-top: 1px solid var(--line); }
+.lines > li:last-child { border-bottom: 1px solid var(--line); }
+.lines h2, .lines h3 { margin: 0; }
+.lines p { margin: 0; }
+details > summary { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 700; color: var(--action); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+details[open] > form { margin-top: 0.75rem; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1.25rem; }
+.figures dd { font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.6rem 0.75rem 0.6rem 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tabs a { min-height: 3rem; }
+.tabs a[aria-current="page"] { background: var(--action); color: var(--on-action); }
+.said { font-size: 1.1rem; }
+
+/* Front page */
+.hero { display: grid; gap: 2rem; padding-block: 1.5rem 2.5rem; }
+.hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); letter-spacing: -0.025em; line-height: 1.05; }
+.hero .lead { font-size: 1.2rem; max-width: 30em; }
+.exchange { background-color: var(--speak); color: var(--on-speak); border-radius: 0.75rem; padding: 1.75rem;
+  background-image: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.6) 0 12%, rgb(0 0 0 / 0.13) 13% 30%, transparent 32%);
+  background-size: 2rem 2rem; background-repeat: round; }
+.exchange p { background: var(--speak); padding: 0.75rem 1rem; margin: 0; border-radius: 0.4rem; font-size: 1.15rem; }
+.exchange p + p { margin-top: 1.25rem; background: #10161d; color: #ffffff; }
+.exchange b { display: block; font-size: 0.9rem; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.75rem; }
+.points p { margin: 0; }
+@media (min-width: 56rem) { .hero { grid-template-columns: 6fr 5fr; align-items: center; } }
+
+@media (forced-colors: active) { .speak, .exchange { border: 2px solid; background-image: none; } }
