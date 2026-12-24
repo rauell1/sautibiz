@@ -25,9 +25,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="stack">
       <h1>{t.reports}: {t.periods[period]}</h1>
-      <nav aria-label={t.choosePeriod} className="row tabs">
+      <nav aria-label={t.choosePeriod} className="tabs">
         {periods.map((p) => (
-          <Link key={p} className="button" href={`/app/reports?period=${p}`} aria-current={p === period ? "page" : undefined}>{t.periods[p]}</Link>
+          <Link key={p} href={`/app/reports?period=${p}`} aria-current={p === period ? "page" : undefined}>{t.periods[p]}</Link>
         ))}
       </nav>
       <ReadAloud key={period} text={spokenReport(speaker(language, currency), report)} settings={settings} t={t} />
@@ -38,10 +38,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </dl>
       {report.missingCost.length > 0 && <p>{fill(t.missingCost, { names: list(report.missingCost, language) })}</p>}
 
+      <div className="columns">
       <section>
         <h2>{t.bestSellers}</h2>
         {report.best.length ? (
-          <div className="scroll" tabIndex={0} role="region" aria-label={t.bestSellers}>
+          <div className="scroll sheet" tabIndex={0} role="region" aria-label={t.bestSellers}>
             <table>
               <thead><tr><th scope="col">{t.product}</th><th scope="col">{t.quantity}</th><th scope="col" className="n">{t.value}</th></tr></thead>
               <tbody>
@@ -56,15 +57,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <section>
         <h2>{t.restock}</h2>
         {report.low.length
-          ? <ul className="lines">{report.low.map((p) => <li key={p.id}>{p.name}: <span className="bad">{amountOf(p.stock, p.unit, language)}</span></li>)}</ul>
+          ? <ul className="lines pairs">{report.low.map((p) => <li key={p.id}><span>{p.name}<span className="sr">: </span></span><span className="bad">{amountOf(p.stock, p.unit, language)}</span></li>)}</ul>
           : <p>{t.stockGood}</p>}
       </section>
       {report.stock.length > 0 && (
         <section>
           <h2>{t.currentStock}</h2>
-          <ul className="lines">{report.stock.map((p) => <li key={p.id}>{p.name}: {amountOf(p.stock, p.unit, language)}</li>)}</ul>
+          <ul className="lines pairs">{report.stock.map((p) => <li key={p.id}><span>{p.name}<span className="sr">: </span></span><span>{amountOf(p.stock, p.unit, language)}</span></li>)}</ul>
         </section>
       )}
+      </div>
     </div>
   );
 }

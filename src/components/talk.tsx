@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantReply, Settings } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
+import { Icon } from "./icon";
 import { canSpeak, createRecognition, speak, stopSpeaking, tone, type Recognition } from "./voice";
 
 type State = "idle" | "listening" | "thinking" | "speaking";
@@ -11,6 +13,7 @@ interface Turn { id: number; said: string; reply: AssistantReply }
 const problem = (text: string): AssistantReply => ({ text, kind: "problem", expectsAnswer: false });
 
 export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings; greeting: string }) {
+  const router = useRouter();
   const [state, setState] = useState<State>("idle");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [hearing, setHearing] = useState("");
@@ -20,6 +23,7 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
   const busy = useRef(false);
   const count = useRef(0);
   const field = useRef<HTMLInputElement>(null);
+  const answer = useRef<HTMLElement>(null);
   const listenRef = useRef<() => void>(() => {});
   const { language, rate, handsFree } = settings;
 
@@ -58,8 +62,10 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
       count.current += 1;
       setTurns((all) => [{ id: count.current, said: text.trim(), reply }, ...all].slice(0, 30));
       say(reply, byVoice);
+      // Keeps the number of waiting messages in the menu right.
+      if (reply.kind === "saved") router.refresh();
     },
-    [say, t],
+    [router, say, t],
   );
 
   const listen = useCallback(() => {
@@ -101,6 +107,9 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
       setNotice(t.micBlocked);
     }
   }, [ask, language, t]);
+
+  // On a small screen the Yes and No buttons could otherwise land below the fold. Focus does not move.
+  useEffect(() => { if (turns.length) answer.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
 
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
@@ -145,9 +154,12 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
         {hearing && <p className="heard" aria-hidden="true">{hearing}</p>}
         <p role="alert" className={notice ? "" : "sr"}>{notice}</p>
 
-        <section className="panel stack" aria-label={t.latest}>
+        <section ref={answer} className="panel answer" data-kind={current?.kind} aria-label={t.latest}>
+          {latest && <p className="quiet">{t.you}: {latest.said}</p>}
           {/* When replies are spoken aloud, announcing them as well would make two voices talk at once. */}
           <div className="reply" aria-live={silent ? "polite" : "off"} aria-atomic="true">
+            {current?.kind === "saved" && <Icon name="done" />}
+            {current?.kind === "problem" && <Icon name="problem" />}
             <p key={latest?.id ?? 0}>{current?.text ?? greeting}</p>
           </div>
           {current?.confirmId && (
@@ -163,8 +175,8 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
           )}
           {!silent && current && (
             state === "speaking"
-              ? <button type="button" onClick={() => { stopSpeaking(); setState("idle"); }}>{t.stopSpeaking}</button>
-              : <button type="button" onClick={() => say(current, false)}>{t.repeat}</button>
+              ? <button type="button" className="plain" onClick={() => { stopSpeaking(); setState("idle"); }}>{t.stopSpeaking}</button>
+              : <button type="button" className="plain" onClick={() => say(current, false)}>{t.repeat}</button>
           )}
         </section>
 
@@ -179,7 +191,7 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
         >
           <div className="field">
             <label htmlFor="typed">{t.typeLabel}</label>
-            <div className="row" style={{ flexWrap: "nowrap" }}>
+            <div className="type">
               <input id="typed" ref={field} maxLength={500} autoComplete="off" enterKeyHint="send" />
               <button className="primary">{t.send}</button>
             </div>

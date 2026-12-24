@@ -16,11 +16,13 @@ export function SettingsForm({ t, settings }: { t: UiText; settings: Settings })
   const choice = (name: keyof Settings, label: string, options: Record<string, string>) => (
     <fieldset key={`${name}-${settings[name]}`}>
       <legend>{label}</legend>
-      {Object.entries(options).map(([value, text]) => (
-        <label className="check" key={value}>
-          <input type="radio" name={name} value={value} defaultChecked={String(settings[name]) === value} /> {text}
-        </label>
-      ))}
+      <div className="choices">
+        {Object.entries(options).map(([value, text]) => (
+          <label className="check" key={value}>
+            <input type="radio" name={name} value={value} defaultChecked={String(settings[name]) === value} /> {text}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
   return (
@@ -35,11 +37,13 @@ export function SettingsForm({ t, settings }: { t: UiText; settings: Settings })
             {/* Object keys such as "1" sort first, so the order is given here. */}
             <fieldset key={`rate-${settings.rate}`}>
               <legend>{t.rate}</legend>
-              {["0.75", "1", "1.25", "1.6"].map((value) => (
-                <label className="check" key={value}>
-                  <input type="radio" name="rate" value={value} defaultChecked={String(settings.rate) === value} /> {t.rates[value]}
-                </label>
-              ))}
+              <div className="choices">
+                {["0.75", "1", "1.25", "1.6"].map((value) => (
+                  <label className="check" key={value}>
+                    <input type="radio" name="rate" value={value} defaultChecked={String(settings.rate) === value} /> {t.rates[value]}
+                  </label>
+                ))}
+              </div>
             </fieldset>
           </section>
           <section className="panel stack">

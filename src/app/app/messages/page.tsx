@@ -19,11 +19,11 @@ export default async function MessagesPage() {
       <section>
         <h2>{t.waiting}</h2>
         {!waiting.length && <p>{t.noWaiting}</p>}
-        <ul className="lines">
+        <ul className="cards">
           {waiting.map((m) => (
-            <li key={m.id} className="stack">
+            <li key={m.id} className="panel stack">
               <h3>{fill(t.asked, { name: m.customerName })}</h3>
-              <p className="said">{m.body}</p>
+              <p className="said bubble">{m.body}</p>
               <ReplyForm t={t} id={m.id} name={m.customerName} draft={m.draft} />
             </li>
           ))}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { signOutAction } from "../../actions";
 import { SettingsForm } from "@/components/settings-form";
 import { requireBusiness } from "@/lib/session";
 import { ui } from "@/lib/ui";
@@ -12,6 +13,7 @@ export default async function SettingsPage() {
     <div className="narrow stack">
       <h1>{t.settings}</h1>
       <SettingsForm t={t} settings={settings} />
+      <form action={signOutAction} className="end"><button>{t.signOut}</button></form>
     </div>
   );
 }

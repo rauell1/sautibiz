@@ -9,7 +9,7 @@ import { dismissMessage, receiveMessage, sendReply } from "@/lib/messages";
 import { requireBusiness, signIn, signOut } from "@/lib/session";
 import { archiveProduct, createProduct, ShopError, updateProduct, voidTransaction } from "@/lib/shop";
 import type { Lang, Settings } from "@/lib/types";
-import { fill, ui } from "@/lib/ui";
+import { fill, front, ui } from "@/lib/ui";
 
 export interface FormState {
   message?: string;
@@ -31,19 +31,20 @@ export async function demoAction(form: FormData): Promise<void> {
 
 export async function signUpAction(_: FormState, form: FormData): Promise<FormState> {
   const [shop, owner, login, password] = ["shop", "owner", "login", "password"].map((k) => text(form, k)) as [string, string, string, string];
-  const errors: Record<string, string> = {};
-  if (!shop || shop.length > 80) errors.shop = "Enter your shop's name, up to 80 letters.";
-  if (!owner || owner.length > 80) errors.owner = "Enter your name, up to 80 letters.";
-  if (!validLogin(login)) errors.login = "Enter a phone number like 0712 345 678, or an email address.";
-  if (password.length < 8 || password.length > 200) errors.password = "Use at least 8 characters. Three or four words work well.";
-  if (Object.keys(errors).length) return { errors, values: typed(form) };
   const language: Lang = form.get("language") === "sw" ? "sw" : "en";
+  const t = front(language);
+  const errors: Record<string, string> = {};
+  if (!shop || shop.length > 80) errors.shop = t.shopError;
+  if (!owner || owner.length > 80) errors.owner = t.ownerError;
+  if (!validLogin(login)) errors.login = t.loginError;
+  if (password.length < 8 || password.length > 200) errors.password = t.passwordError;
+  if (Object.keys(errors).length) return { errors, values: typed(form) };
   const business = await signUp(await getDb(), {
     shop, owner, login, password,
     settings: { language, speak: form.get("screenReader") !== "on" },
   });
   if (business === "taken") {
-    return { errors: { login: "This phone number or email already has a shop. Sign in instead." }, values: typed(form) };
+    return { errors: { login: t.taken }, values: typed(form) };
   }
   await signIn(business.id);
   redirect("/app/stock");
@@ -54,16 +55,18 @@ function validLogin(login: string): boolean {
 }
 
 export async function logInAction(_: FormState, form: FormData): Promise<FormState> {
+  const t = front(form.get("language") === "sw" ? "sw" : "en");
   const result = await logIn(await getDb(), text(form, "login"), text(form, "password").slice(0, 200));
-  if (result === "paused") return { message: "Too many wrong passwords. Wait five minutes, then try again.", values: typed(form) };
-  if (result === "wrong") return { message: "That login and password do not match. Check both and try again.", values: typed(form) };
+  if (result === "paused") return { message: t.paused, values: typed(form) };
+  if (result === "wrong") return { message: t.wrong, values: typed(form) };
   await signIn(result.id);
   redirect("/app");
 }
 
 export async function signOutAction(): Promise<void> {
+  const { settings } = await requireBusiness();
   await signOut();
-  redirect("/");
+  redirect(settings.language === "sw" ? "/?lang=sw" : "/");
 }
 
 export async function saveProductAction(_: FormState, form: FormData): Promise<FormState> {
@@ -139,7 +142,7 @@ export async function replyAction(_: FormState, form: FormData): Promise<FormSta
     if (!reply) return { errors: { reply: fill(t.required, { field: t.replied.toLowerCase() }) } };
     if ((await sendReply(db, business.id, text(form, "id"), reply)) === "failed") return { message: t.sendFailed, values: { reply } };
   }
-  revalidatePath("/app/messages");
+  revalidatePath("/app", "layout");
   return { ok: true };
 }
 
@@ -149,7 +152,7 @@ export async function practiceAction(_: FormState, form: FormData): Promise<Form
   const body = text(form, "body");
   if (!body) return { errors: { body: fill(t.required, { field: t.practiceField.toLowerCase() }) } };
   await receiveMessage(await getDb(), business, { channel: "practice", name: t.practice, phone: "", body });
-  revalidatePath("/app/messages");
+  revalidatePath("/app", "layout");
   return { ok: true, message: t.saved };
 }
 
