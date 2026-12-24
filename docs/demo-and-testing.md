@@ -58,6 +58,8 @@ Tested on 24 December 2026 with typed sentences: first 47 in Kiswahili, Sheng an
 | Llama 3.3 70B | 21 | | 1.7 s |
 | Built-in parser | about 32 | | instant |
 
+The instructions were then made clearer, and DeepSeek understood 86 of all 87. Its answers vary a little between runs, so when it does not understand, the built-in parser also tries, for questions only.
+
 Neither chosen model got a number wrong. DeepSeek goes first because it is faster and costs about a quarter as much. Gemma 4 26B and Llama 4 Scout made more mistakes, but some of their calls did not finish, so they have no fair score.
 
 The sentences were not written by a native speaker and were typed, not spoken. Repeat the test with real recordings from shop owners, because background noise and speech recognition mistakes make it harder.

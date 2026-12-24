@@ -60,10 +60,11 @@ it("uses Workers AI without a Claude key, then its second model, then the built-
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   const { interpret } = await import("@/lib/ai");
   const shop = await testShop(db);
+  const other = await testShop(db);
   const products = await listProducts(db, shop.id);
   const calls: { model: string; input: any }[] = [];
   let working = 1;
-  const heard = { intent: "record_sale", items: [{ product: "Sugar", quantity: 5, line_total: null }], product: null, unit: null, quantity: null, amount: null, note: null, period: null };
+  let heard = { intent: "record_sale", items: [{ product: "Sugar", quantity: 5, line_total: null }], product: null, unit: null, quantity: null, amount: null, note: null, period: null };
   (globalThis as any)[cloudflare] = {
     ctx: {},
     env: { AI: { run: async (model: string, input: any) => {
@@ -84,4 +85,9 @@ it("uses Workers AI without a Claude key, then its second model, then the built-
   calls.length = 0; working = 99;
   expect(await interpret(db, shop, "nimeuza sukari mbili", products)).toMatchObject({ intent: "record_sale", items: [{ quantity: 2 }] });
   expect(calls).toHaveLength(2);
+
+  // When the AI gives up, the parser may answer a question but may not record anything.
+  calls.length = 0; working = 1; heard = { ...heard, intent: "unknown", items: [] };
+  expect(await interpret(db, other, "jana nilipata faida gani", products)).toEqual({ intent: "sales_summary", period: "yesterday" });
+  expect(await interpret(db, other, "nimeuza sukari mbili", products)).toEqual({ intent: "unknown" });
 });

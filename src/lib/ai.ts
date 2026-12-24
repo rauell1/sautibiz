@@ -174,10 +174,10 @@ Commands:
 - add_product: a product that is new to the shop. Fill product, unit, amount (selling price) and quantity (opening stock).
 - undo: reverse the last entry.
 - check_stock, check_price: a question about one product. Fill product.
-- low_stock: what needs restocking.
+- low_stock: what is running out, or what the owner needs to buy for the shop.
 - sales_summary: questions about sales, expenses or profit. best_sellers: what sells most. report: the full business report. Fill period for these three.
 - read_messages: hear customer messages. help: what the app can do.
-- past_date: the owner wants to record something that happened before today.
+- past_date: the owner reports a sale, purchase or expense that happened before today. A question about an earlier day is not past_date.
 - unknown: anything else, or when you are not confident what they want.
 
 Rules:
@@ -187,12 +187,20 @@ Rules:
 - unit is one of: ${Object.keys(UNITS).join(", ")}.
 - Set every field a command does not use to null, and items to an empty list.`;
 
+const QUESTIONS = new Set<Command["intent"]>([
+  "check_stock", "check_price", "low_stock", "sales_summary", "best_sellers", "report", "help",
+]);
+
 /** Understands what the owner said, with AI when available and the built-in parser otherwise. */
 export async function interpret(db: Queryable, business: Business, text: string, products: Product[]): Promise<Command> {
   const ask = await nextAsk(db, business);
   if (ask) {
     try {
-      return toCommand(await ask(Heard, INTERPRET, `Products in the shop:\n${shopList(products) || "(none yet)"}\n\nThe owner said:\n${text}`));
+      const command = toCommand(await ask(Heard, INTERPRET, `Products in the shop:\n${shopList(products) || "(none yet)"}\n\nThe owner said:\n${text}`));
+      if (command.intent !== "unknown") return command;
+      // The parser may still recognise a question. It may not turn a sentence the AI rejected into a change.
+      const parsed = parseCommand(text);
+      return QUESTIONS.has(parsed.intent) ? parsed : command;
     } catch (error) {
       console.error("AI could not interpret a command, using the built-in parser:", describe(error));
     }
