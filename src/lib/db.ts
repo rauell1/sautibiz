@@ -75,7 +75,30 @@ export async function migrate(db: Database): Promise<string[]> {
 // Kept on globalThis so hot reloading in development does not open the folder twice.
 const holder = globalThis as unknown as { sautibizDb?: Promise<Database> };
 
+interface Hosted {
+  env: { HYPERDRIVE?: { connectionString: string } };
+  ctx: object;
+}
+const perRequest = new WeakMap<object, Promise<Database>>();
+
+/** The current Cloudflare request, or undefined when running on Node.js. OpenNext keeps it under this symbol. */
+function cloudflareRequest(): Hosted | undefined {
+  return (globalThis as Record<symbol, unknown>)[Symbol.for("__cloudflare-context__")] as Hosted | undefined;
+}
+
 export function getDb(): Promise<Database> {
+  const request = cloudflareRequest();
+  if (request) {
+    // Workers may not reuse a socket opened by another request. Hyperdrive keeps the real connections warm.
+    let db = perRequest.get(request.ctx);
+    if (!db) {
+      const url = request.env.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL;
+      if (!url) return Promise.reject(new Error("No database. Add a HYPERDRIVE binding or set DATABASE_URL."));
+      db = openPostgres(url);
+      perRequest.set(request.ctx, db);
+    }
+    return db;
+  }
   holder.sautibizDb ??= connect().catch((error) => {
     holder.sautibizDb = undefined;
     throw error;
@@ -87,7 +110,7 @@ async function connect(): Promise<Database> {
   const url = process.env.DATABASE_URL;
   if (url) return openPostgres(url);
   if (process.env.VERCEL) {
-    throw new Error("DATABASE_URL is not set. Hosted deployments need a Supabase or PostgreSQL connection string.");
+    throw new Error("DATABASE_URL is not set. Hosted deployments need a PostgreSQL connection string.");
   }
   const db = await openEmbedded(process.env.DATA_DIR ?? path.join(process.cwd(), ".data", "pg"));
   await migrate(db);

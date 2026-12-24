@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sautibiz",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Preview addresses would share the live database.
+  "preview_urls": false,
+  // Runs the app near the database, because each page makes several queries.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "9baf0d559c054b2db6230b0296b04a19",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/sautibiz"
+    }
+  ]
+}

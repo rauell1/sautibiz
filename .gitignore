@@ -10,3 +10,6 @@ test-results/
 playwright-report/
 .vercel/
 .DS_Store
+.open-next/
+.wrangler/
+.dev.vars*
