@@ -53,7 +53,8 @@ export async function signUp(
   return rows[0] ? toBusiness(rows[0]) : "taken";
 }
 
-let decoy: Promise<string> | undefined;
+/** Matches no password. Has the same shape as a real hash, so checking it takes as long. */
+const DECOY_HASH = `${"00".repeat(16)}:${"00".repeat(64)}`;
 
 export async function logIn(db: Queryable, login: string, password: string): Promise<Business | "wrong" | "paused"> {
   const [row] = await db.query("select *, locked_until > now() as paused from businesses where login = $1 and not is_demo", [
@@ -61,7 +62,7 @@ export async function logIn(db: Queryable, login: string, password: string): Pro
   ]);
   if (!row) {
     // Takes as long as a real check, so timing does not reveal which logins exist.
-    await passwordMatches(password, await (decoy ??= hashPassword("decoy")));
+    await passwordMatches(password, DECOY_HASH);
     return "wrong";
   }
   if (row.paused) return "paused";

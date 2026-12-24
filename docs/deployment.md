@@ -1,26 +1,37 @@
 # Deployment
 
-## 1. Database: Supabase
+The live site runs on Cloudflare Workers with a Neon PostgreSQL database. Hyperdrive, Cloudflare's connection pool, joins the two.
 
-1. Create a project at supabase.com.
-2. Choose **Connect** and copy the **Transaction pooler** connection string. Add `?sslmode=require&uselibpqcompat=true` to the end, so that the connection is encrypted.
+## 1. Database: Neon
+
+1. Create a project at neon.tech, in the region closest to your customers.
+2. Choose **Connect** and copy the connection string.
 3. Create the tables from your computer:
 
    ```
    DATABASE_URL="postgresql://..." npm run db:migrate
    ```
 
-   Run this again after every update that adds a file to `supabase/migrations`. Use this command or the Supabase CLI for migrations, not both.
+   Run this again after every update that adds a file to `supabase/migrations`, before the new version goes live. A deployment does not do it for you.
 
-Only the server talks to the database. Row level security is on with no policies, so Supabase's public API cannot read any table.
+Any PostgreSQL works. For Supabase, copy the **Transaction pooler** string and add `?sslmode=require&uselibpqcompat=true` to the end. Only the server talks to the database. Row level security is on with no policies, so Supabase's public API cannot read any table.
 
-## 2. App: Vercel
+## 2. App: Cloudflare Workers
 
-1. Import the repository as a new project.
-2. Add `DATABASE_URL`, and `ANTHROPIC_API_KEY` if you want Claude to interpret speech. `.env.example` lists every setting.
-3. Deploy, then open `/api/health`. It shows `{"ok":true}` when the database is ready.
+`wrangler.jsonc` holds the setup. For your own Cloudflare account:
 
-Any host that runs Node.js works the same way: `npm run build`, then `npm start`. The site must use https, because browsers block the microphone and sign-in cookies without it.
+1. In Cloudflare, open **Hyperdrive** and add your database with its direct (not pooled) address. Turn caching off, so that a sale shows in the stock count at once.
+2. Put the Hyperdrive ID in `wrangler.jsonc`.
+3. Run `npm run cf:deploy`, or connect the repository under **Workers Builds** with the build command `npm ci && npm run cf:build` and the deploy command `npx opennextjs-cloudflare deploy`.
+4. Open `/api/health`. It shows `{"ok":true}` when the database is ready.
+
+Add secrets in the Worker's **Settings > Variables and Secrets**, or with `npx wrangler secret put NAME`. `ANTHROPIC_API_KEY` lets Claude interpret speech. Without it, the built-in English and Kiswahili parser does the work. `.env.example` lists every setting, and `DATABASE_URL` is not needed when Hyperdrive is set up.
+
+To try the Workers build on your computer, start PostgreSQL, set `localConnectionString` in `wrangler.jsonc`, and run `npm run cf:preview`.
+
+Use the Workers Paid plan. Checking a password is slow on purpose and can go over the free plan's processor limit.
+
+Any host that runs Node.js also works: set `DATABASE_URL`, then `npm run build` and `npm start`. The site must use https, because browsers block the microphone and sign-in cookies without it.
 
 Claude Opus 5.6 is the default model and needs an Anthropic organisation with 30-day data retention. Set `CLAUDE_MODEL` to use another.
 
@@ -34,6 +45,6 @@ Replies wait for the owner unless they turn on automatic answers. WhatsApp allow
 
 ## Before real shops use it
 
-- Turn on database backups in Supabase.
+- Check the database's backup and restore settings. Neon's free plan keeps only a few hours of history.
 - Publish a privacy notice. Sales records and customer phone numbers are personal data under Kenya's Data Protection Act.
 - Add a password reset.

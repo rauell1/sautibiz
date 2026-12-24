@@ -48,7 +48,7 @@ Everything can also be done by typing, by touch or with a keyboard, on the Stock
 | Part | Technology |
 |---|---|
 | Interface | Next.js, React, TypeScript |
-| Database | PostgreSQL: Supabase when hosted, embedded PGlite on your computer |
+| Database | PostgreSQL: Neon when hosted, embedded PGlite on your computer |
 | Understanding | Claude API, with a built-in parser as backup |
 | Speech | The browser's own speech recognition and voices |
 | Customer messages | WhatsApp Cloud API |
@@ -84,5 +84,5 @@ npm run build && npm run test:e2e
 
 ## More
 
-- [Deploying to Supabase and Vercel, and connecting WhatsApp](docs/deployment.md)
+- [Deploying to Cloudflare and Neon, and connecting WhatsApp](docs/deployment.md)
 - [Five-minute demo script and user testing plan](docs/demo-and-testing.md)
