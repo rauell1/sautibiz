@@ -1,41 +1,48 @@
 "use client";
 
 import { logInAction, signUpAction } from "@/app/actions";
+import type { Lang } from "@/lib/types";
+import { front } from "@/lib/ui";
 import { ActionForm, Field, Submit } from "./forms";
 
-export function LogInForm() {
+export function LogInForm({ lang }: { lang: Lang }) {
+  const t = front(lang);
   return (
     <ActionForm action={logInAction}>
       {(state, pending) => (
         <>
-          <Field name="login" label="Phone number or email" autoComplete="username" state={state} />
-          <Field name="password" label="Password" type="password" autoComplete="current-password" state={state} />
-          <Submit pending={pending}>Sign in</Submit>
+          <input type="hidden" name="language" value={lang} />
+          <Field name="login" label={t.login} autoComplete="username" state={state} />
+          <Field name="password" label={t.password} type="password" autoComplete="current-password" state={state} />
+          <Submit pending={pending}>{t.signIn}</Submit>
         </>
       )}
     </ActionForm>
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ lang }: { lang: Lang }) {
+  const t = front(lang);
   return (
     <ActionForm action={signUpAction}>
       {(state, pending) => (
         <>
-          <Field name="shop" label="Shop name" autoComplete="organization" state={state} />
-          <Field name="owner" label="Your name" autoComplete="given-name" state={state} />
-          <Field name="login" label="Phone number or email" hint="You use this to sign in." autoComplete="username" state={state} />
-          <Field name="password" label="Password" hint="At least 8 characters." type="password" autoComplete="new-password" state={state} />
+          <Field name="shop" label={t.shop} autoComplete="organization" state={state} />
+          <Field name="owner" label={t.owner} autoComplete="given-name" state={state} />
+          <Field name="login" label={t.login} hint={t.loginHint} autoComplete="username" state={state} />
+          <Field name="password" label={t.password} hint={t.passwordHint} type="password" autoComplete="new-password" state={state} />
           <fieldset>
-            <legend>Language</legend>
-            <label className="check"><input type="radio" name="language" value="en" defaultChecked={state.values?.language !== "sw"} /> English</label>
-            <label className="check" lang="sw"><input type="radio" name="language" value="sw" defaultChecked={state.values?.language === "sw"} /> Kiswahili</label>
+            <legend>{t.language}</legend>
+            <div className="choices">
+            <label className="check" lang="en"><input type="radio" name="language" value="en" defaultChecked={(state.values?.language ?? lang) !== "sw"} /> English</label>
+            <label className="check" lang="sw"><input type="radio" name="language" value="sw" defaultChecked={(state.values?.language ?? lang) === "sw"} /> Kiswahili</label>
+            </div>
           </fieldset>
           <label className="check">
             <input type="checkbox" name="screenReader" defaultChecked={state.values?.screenReader === "on"} />
-            <span><strong>I use a screen reader</strong>Your screen reader will read the replies, so SautiBiz stays quiet.</span>
+            <span><strong>{t.screenReader}</strong>{t.screenReaderHint}</span>
           </label>
-          <Submit pending={pending}>Create shop</Submit>
+          <Submit pending={pending}>{t.createButton}</Submit>
         </>
       )}
     </ActionForm>

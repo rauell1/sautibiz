@@ -95,6 +95,11 @@ export async function receiveMessage(
 /** Includes a reply that was interrupted while sending, so no customer is forgotten. */
 const WAITING = "(status = 'waiting' or (status = 'sending' and replied_at < now() - interval '2 minutes'))";
 
+export async function countWaiting(db: Queryable, businessId: string): Promise<number> {
+  const rows = await db.query<{ n: number }>(`select count(*)::int as n from messages where business_id = $1 and ${WAITING}`, [businessId]);
+  return rows[0]!.n;
+}
+
 export async function listMessages(
   db: Queryable,
   businessId: string,

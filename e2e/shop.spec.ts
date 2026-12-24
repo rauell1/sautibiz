@@ -35,6 +35,36 @@ test("works in Kiswahili from the first page", async ({ page }) => {
   await expectAccessible(page);
 });
 
+test("on a phone, the answer buttons and the menu are in reach without scrolling", async ({ page }) => {
+  await openPracticeShop(page);
+  const menu = page.getByRole("navigation", { name: "Main menu" });
+  await expect(menu.getByRole("link", { name: "Messages 2 waiting" })).toBeVisible();
+  await page.getByLabel("Or type it").fill("sold 3 sugar and 2 cooking oil");
+  await page.keyboard.press("Enter");
+  const yes = page.getByRole("button", { name: "Yes", exact: true });
+  await expect(yes).toBeVisible();
+  // Compared without Playwright's own scrolling, which would hide the problem.
+  await expect.poll(async () => {
+    const [button, bar] = [await yes.boundingBox(), await menu.boundingBox()];
+    return button!.y >= 0 && button!.y + button!.height <= bar!.y;
+  }).toBe(true);
+  await expect(page.getByLabel("Or type it")).toBeFocused();
+});
+
+test("the pages before sign in work in Kiswahili", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Kiswahili", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Endesha duka lako kwa kuongea.");
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Fungua duka lako" }).click();
+  await page.getByRole("button", { name: "Fungua duka" }).click();
+  await expect(page.getByText("Weka jina la duka lako")).toBeVisible();
+  await expect(page.getByLabel("Kiswahili")).toBeChecked();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "Ingia" }).last().click();
+  await expect(page.getByRole("heading", { name: "Ingia kwenye duka lako" })).toBeVisible();
+});
+
 test("a new owner signs up, adds a product and undoes a sale", async ({ page }) => {
   await page.goto("/signup");
   await page.getByRole("button", { name: "Create shop" }).click();
@@ -74,7 +104,7 @@ test("a new owner signs up, adds a product and undoes a sale", async ({ page }) 
 
 test("answers customers and follows the automatic reply setting", async ({ page }) => {
   await openPracticeShop(page);
-  await page.getByRole("link", { name: "Messages", exact: true }).click();
+  await page.getByRole("link", { name: /^Messages/ }).click();
   await page.getByRole("button", { name: "Send reply" }).first().click();
   await expect(page.getByText(/^You replied: Hello! Yes, we have Cooking oil/)).toBeVisible();
   await page.getByRole("link", { name: "Settings" }).click();
@@ -83,7 +113,7 @@ test("answers customers and follows the automatic reply setting", async ({ page 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "contrast");
   await expect(page.getByLabel("Highest contrast")).toBeChecked();
-  await page.getByRole("link", { name: "Messages", exact: true }).click();
+  await page.getByRole("link", { name: /^Messages/ }).click();
   await page.getByLabel("Customer's question").fill("How much is rice?");
   await page.getByRole("button", { name: "Receive this message" }).click();
   await expect(page.getByText(/^Answered automatically: .*Rice at KES 180/)).toBeVisible();

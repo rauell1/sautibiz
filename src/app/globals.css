@@ -9,6 +9,8 @@
   --ink: #10161d;
   --quiet: #46525f;
   --line: #7a8794;
+  --hair: #d3dbe2;
+  --bad-soft: #fdeceb;
   --action: #0b3f7d;
   --on-action: #ffffff;
   --speak: #ffc61a;
@@ -26,6 +28,8 @@
   --ink: #f1f5f8;
   --quiet: #b8c4cf;
   --line: #7f8d9a;
+  --hair: #35424f;
+  --bad-soft: #3a2224;
   --action: #a9d0ff;
   --on-action: #10161d;
   --good: #8fe0b4;
@@ -39,6 +43,8 @@
   --ink: #ffffff;
   --quiet: #ffffff;
   --line: #ffffff;
+  --hair: #ffffff;
+  --bad-soft: #000000;
   --action: #ffffff;
   --on-action: #000000;
   --speak: #ffe100;
@@ -77,12 +83,13 @@ ul, ol { list-style: none; }
 .good { color: var(--good); font-weight: 700; }
 .bad { color: var(--bad); font-weight: 700; }
 
-.wrap { width: min(68rem, 100%); margin-inline: auto; padding: 1.25rem 1rem 4rem; }
+.wrap { width: min(68rem, 100%); margin-inline: auto; padding: 1.5rem 1rem 4rem; }
 .narrow { max-width: 34rem; }
 .stack > * + * { margin-top: 1.25rem; }
+.stack > input[type="hidden"] + :not(input) { margin-top: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .between { justify-content: space-between; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; }
+.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); padding: 1.1rem; }
 
 /* Controls: every target is at least 48 px tall. */
 button, .button, input, select, textarea { font: inherit; color: inherit; }
@@ -94,6 +101,11 @@ button, .button {
 }
 button:hover, .button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .primary { background: var(--action); color: var(--on-action); }
+.plain { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 0.2em; padding-inline: 0; }
+.big { min-height: 3.75rem; padding-inline: 1.75rem; font-size: 1.15rem; }
+.icon { width: 1.4rem; height: 1.4rem; flex: none; }
+.tag { display: inline-block; margin: 0; padding: 0.1rem 0.6rem; border: 1px solid; border-radius: 1rem; font-size: 0.85rem; font-weight: 700; color: var(--bad); background: var(--bad-soft); }
+.tag.calm { color: var(--quiet); background: none; }
 .danger { color: var(--bad); border-color: var(--bad); }
 button[aria-disabled="true"] { cursor: progress; opacity: 0.75; }
 label, legend { font-weight: 700; }
@@ -109,24 +121,69 @@ input[type="checkbox"], input[type="radio"] { width: 1.5rem; height: 1.5rem; fle
 .check { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.6rem 0; font-weight: 400; }
 .check strong { display: block; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+/* Choices side by side, so a page of settings stays short. The chosen one has a thick edge as well as a filled dot. */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 0.6rem; margin-top: 0.5rem; }
+.choices:has(> :nth-child(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 40%)), 1fr)); }
+.choices .check { align-items: center; min-height: 3.25rem; padding: 0.5rem 0.8rem; border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.choices .check input { margin: 0; }
+.choices .check:has(:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); font-weight: 700; }
+fieldset + fieldset, .check + fieldset { margin-top: 1.25rem; }
+.end { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--hair); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.1rem; align-items: end; }
 
 /* Header */
-.bar { background: var(--surface); border-bottom: 1px solid var(--line); }
-.bar .inner { width: min(68rem, 100%); margin-inline: auto; padding: 0.6rem 1rem; }
-.brand { font-weight: 800; font-size: 1.15rem; margin: 0; }
-.menu { display: flex; flex-wrap: wrap; gap: 0 0.35rem; margin-top: 0.25rem; }
-.menu a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 0.7rem; color: var(--ink); text-decoration: none; border-bottom: 0.25rem solid transparent; }
-.menu a:hover { border-color: var(--line); }
-.menu a[aria-current="page"] { font-weight: 800; border-color: var(--action); }
-.notice { border-top: 1px solid var(--line); }
-.notice p { width: min(68rem, 100%); max-width: none; margin: 0 auto; padding: 0.5rem 1rem; }
+.bar { background: var(--surface); border-bottom: 1px solid var(--hair); }
+.bar .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; width: min(68rem, 100%); margin-inline: auto; padding: 0.35rem 1rem; }
+.brand { flex: 1 1 auto; max-width: none; font-weight: 800; font-size: 1.2rem; margin: 0; }
+.brand a { display: inline-flex; align-items: center; min-height: 3rem; color: inherit; text-decoration: none; }
+.brand a:hover { text-decoration: underline; }
+.top-links { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
+.top-links a, .menu a {
+  position: relative; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 3rem; padding: 0 0.6rem;
+  color: var(--ink); font-weight: 700; text-decoration: none; border-block: 0.25rem solid transparent;
+}
+.top-links a:hover, .menu a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.menu { display: flex; flex-wrap: wrap; }
+.menu a[aria-current="page"], .top-links a[aria-current="page"] { color: var(--action); border-bottom-color: var(--action); }
+.count { min-width: 1.5rem; padding: 0 0.35rem; border-radius: 1rem; background: var(--action); color: var(--on-action); font-size: 0.85rem; font-weight: 800; line-height: 1.5rem; text-align: center; }
+.pending[data-on] { position: absolute; inset: auto 0 -0.25rem; height: 0.25rem; background: var(--line); }
+.notice { border-top: 1px solid var(--hair); }
+.notice p { width: min(68rem, 100%); max-width: none; margin: 0 auto; padding: 0.35rem 1rem; font-size: 0.95rem; }
+.notice a { display: inline-block; padding-block: 0.2rem; }
+
+/*
+ * On a phone the menu sits under the thumb. It comes after the shop name in
+ * reading order. With larger text, or on a very short screen, it goes back into
+ * the header so that it never covers what someone is reading.
+ */
+@media (max-width: 48em) and (min-height: 32em) {
+  html:not([data-size="large"], [data-size="largest"]):has(.app) { scroll-padding-bottom: 6rem; }
+  html:not([data-size="large"], [data-size="largest"]) .app { padding-bottom: 4.5rem; }
+  html:not([data-size="large"], [data-size="largest"]) .menu {
+    position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr);
+    padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line);
+  }
+  html:not([data-size="large"], [data-size="largest"]) .menu a {
+    flex-direction: column; justify-content: center; gap: 0.1rem; min-height: 4rem; padding: 0; font-size: 0.78rem;
+  }
+  html:not([data-size="large"], [data-size="largest"]) .menu a[aria-current="page"] { border-color: var(--action) transparent transparent; }
+  html:not([data-size="large"], [data-size="largest"]) .menu .count { position: absolute; top: 0.15rem; left: calc(50% + 0.35rem); }
+  html:not([data-size="large"], [data-size="largest"]) .pending[data-on] { inset: -0.25rem 0 auto; }
+}
+
+/* Larger text on a phone: words only, set close together, so the page itself starts sooner. */
+@media (max-width: 48em) {
+  [data-size="large"] .menu .icon, [data-size="largest"] .menu .icon,
+  [data-size="large"] .top-links .icon, [data-size="largest"] .top-links .icon { display: none; }
+  [data-size="largest"] .menu a, [data-size="largest"] .top-links a { min-height: 2.2rem; padding-inline: 0.4rem; font-size: 0.85rem; border-block-width: 0.15rem; }
+}
 
 /* Talk */
-.talk { display: grid; gap: 1.5rem; }
+.talk h1 { margin-bottom: 0; }
+.talk { display: grid; gap: 2rem; }
 .speak {
-  position: relative; width: 100%; min-height: min(42vh, 20rem); padding: 1.5rem;
-  flex-direction: column; font-size: 1.6rem; font-weight: 800; line-height: 1.2;
+  position: relative; width: 100%; min-height: clamp(9rem, 32vh, 18rem); padding: 1.25rem;
+  flex-direction: column; gap: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2;
   color: var(--on-speak); border: 0.25rem solid var(--on-speak);
   background-color: var(--speak);
   background-image: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.6) 0 12%, rgb(0 0 0 / 0.13) 13% 30%, transparent 32%);
@@ -139,13 +196,27 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .speak[data-state="listening"] .label { background: none; }
 .speak svg { width: 3.5rem; height: 3.5rem; background: var(--speak); border-radius: 0.5rem; padding: 0.25rem; }
 .speak[data-state="listening"] svg { background: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .speak[data-state="listening"] svg { animation: listening 1.4s ease-in-out infinite; }
+  @keyframes listening { 50% { transform: scale(1.18); } }
+}
 [data-theme="contrast"] .speak { outline-color: #ffffff; }
 .heard { min-height: 1.6em; font-size: 1.1rem; margin: 0; }
+.answer > * + * { margin-top: 0.9rem; }
+.answer > p { margin: 0; }
+.answer[data-kind="question"] { border: 2px solid var(--action); }
+.reply { display: flex; gap: 0.6rem; }
+.reply .icon { width: 1.9rem; height: 1.9rem; color: var(--good); }
+.answer[data-kind="problem"] .icon { color: var(--bad); }
+.type { display: flex; gap: 0.6rem; }
+.type input { min-width: 0; }
 .reply { font-size: 1.35rem; line-height: 1.45; max-width: 32em; }
 .reply p { margin: 0; }
-.answers button { min-width: 8rem; min-height: 4rem; font-size: 1.25rem; }
-.examples { display: grid; gap: 0.6rem; }
-.examples button { width: 100%; justify-content: flex-start; text-align: left; font-weight: 400; color: var(--ink); border: 1px solid var(--line); }
+.answers button { flex: 1 1 8rem; min-height: 4rem; font-size: 1.25rem; }
+.examples { border: 1px solid var(--hair); border-radius: var(--radius); overflow: hidden; }
+.examples button { width: 100%; justify-content: flex-start; text-align: left; font-weight: 400; color: var(--ink); border: 0; border-radius: 0; }
+.examples li + li { border-top: 1px solid var(--hair); }
+.examples button:focus-visible { outline-offset: -0.25rem; }
 .log li + li { margin-top: 0.9rem; }
 .log p { margin: 0; }
 @media (min-width: 56rem) {
@@ -153,19 +224,40 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 }
 
 /* Lists and figures */
-.lines > li { padding: 1rem 0; border-top: 1px solid var(--line); }
-.lines > li:last-child { border-bottom: 1px solid var(--line); }
+.lines, .sheet { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); }
+.lines:empty { display: none; }
+.lines > li { padding: 0.9rem 1rem; }
+.lines > li + li { border-top: 1px solid var(--hair); }
+.goods > li, .entries > li { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; align-items: start; }
+.goods > li > details { grid-column: 1 / -1; }
+.goods .left { text-align: right; }
+.goods .amount { font-size: 1.25rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.goods .tag { margin-top: 0.3rem; }
+.entries > li { align-items: center; }
+.entries > li[data-undone] > div { color: var(--quiet); text-decoration: line-through; }
+.pairs > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding-block: 0.65rem; }
+.cards { display: grid; gap: 1rem; }
+.bubble { padding: 0.75rem 1rem; background: var(--ground); border: 1px solid var(--hair); border-radius: var(--radius); }
+.columns { display: grid; gap: 2rem; }
+@media (min-width: 56rem) { .columns { grid-template-columns: 1fr 1fr; align-items: start; } }
+.add > summary { list-style: none; text-decoration: none; }
+.add > summary::-webkit-details-marker { display: none; }
+.add > .panel { margin-top: 0.75rem; }
 .lines h2, .lines h3 { margin: 0; }
 .lines p { margin: 0; }
-details > summary { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 700; color: var(--action); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+details > summary:not(.button) { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 700; color: var(--action); cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
 details[open] > form { margin-top: 0.75rem; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1.25rem; }
 .figures dd { font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 0.6rem 0.75rem 0.6rem 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { padding: 0.65rem 1rem; text-align: left; vertical-align: top; }
+tbody tr { border-top: 1px solid var(--hair); }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-.tabs a { min-height: 3rem; }
+/* One control with four positions, so it does not look like four separate actions. */
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.25rem; width: min(100%, 40rem); padding: 0.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.tabs a { display: flex; align-items: center; justify-content: center; min-height: 3rem; border-radius: 0.3rem; font-weight: 700; text-decoration: none; }
+.tabs a:hover { text-decoration: underline; }
 .tabs a[aria-current="page"] { background: var(--action); color: var(--on-action); }
 .said { font-size: 1.1rem; }
 
@@ -173,6 +265,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .hero { display: grid; gap: 2rem; padding-block: 1.5rem 2.5rem; }
 .hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); letter-spacing: -0.025em; line-height: 1.05; }
 .hero .lead { font-size: 1.2rem; max-width: 30em; }
+.try { margin-top: 1.75rem; }
+.try p { margin-bottom: 0.6rem; }
 .exchange { background-color: var(--speak); color: var(--on-speak); border-radius: 0.75rem; padding: 1.75rem;
   background-image: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.6) 0 12%, rgb(0 0 0 / 0.13) 13% 30%, transparent 32%);
   background-size: 2rem 2rem; background-repeat: round; }
@@ -184,3 +278,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 @media (min-width: 56rem) { .hero { grid-template-columns: 6fr 5fr; align-items: center; } }
 
 @media (forced-colors: active) { .speak, .exchange { border: 2px solid; background-image: none; } }
+
+/* Larger text on a phone needs the full width, so side by side items are stacked. */
+@media (max-width: 48em) {
+  :is([data-size="large"], [data-size="largest"]) :is(.goods, .entries) > li { grid-template-columns: 1fr; }
+  :is([data-size="large"], [data-size="largest"]) .goods .left { text-align: left; }
+  :is([data-size="large"], [data-size="largest"]) .reply { display: block; }
+}
