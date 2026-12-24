@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Preview addresses would share the live database.
+  "preview_urls": false,
   // Runs the app near the database, because each page makes several queries.
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
