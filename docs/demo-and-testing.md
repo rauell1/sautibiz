@@ -44,3 +44,20 @@ Automated checks passed, but no disabled person has tested SautiBiz yet. Do this
 Then ask: What annoyed you? What would stop you using this in your shop? Who would you want to see your sales?
 
 Any wrong entry that is saved unnoticed is the most serious result possible. Fix it before anything else.
+
+## How well the AI understands Kiswahili
+
+Tested on 24 December 2026 with typed sentences: first 47 in Kiswahili, Sheng and mixed speech, then 40 new ones for the two best models, 30 in Kiswahili or mixed speech and 10 in English.
+
+| Model on Workers AI | First 47 | New 40 | Usual time |
+|---|---|---|---|
+| Inkling 2 Small (backup) | 47 | 39 | 1.5 s |
+| DeepSeek V4.1 Flash (used first) | 46 | 39 | 1.1 s |
+| Qwen 3.8 27B | 43 | | 2.1 s |
+| gpt-oss-120b | 40 | | 2.3 s |
+| Llama 3.3 70B | 21 | | 1.7 s |
+| Built-in parser | about 32 | | instant |
+
+Neither chosen model got a number wrong. DeepSeek goes first because it is faster and costs about a quarter as much. Gemma 4 26B and Llama 4 Scout made more mistakes, but some of their calls did not finish, so they have no fair score.
+
+The sentences were not written by a native speaker and were typed, not spoken. Repeat the test with real recordings from shop owners, because background noise and speech recognition mistakes make it harder.

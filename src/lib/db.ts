@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { cloudflareRequest } from "./cloudflare";
 
 export type Row = Record<string, unknown>;
 export interface Queryable {
@@ -75,16 +76,7 @@ export async function migrate(db: Database): Promise<string[]> {
 // Kept on globalThis so hot reloading in development does not open the folder twice.
 const holder = globalThis as unknown as { sautibizDb?: Promise<Database> };
 
-interface Hosted {
-  env: { HYPERDRIVE?: { connectionString: string } };
-  ctx: object;
-}
 const perRequest = new WeakMap<object, Promise<Database>>();
-
-/** The current Cloudflare request, or undefined when running on Node.js. OpenNext keeps it under this symbol. */
-function cloudflareRequest(): Hosted | undefined {
-  return (globalThis as Record<symbol, unknown>)[Symbol.for("__cloudflare-context__")] as Hosted | undefined;
-}
 
 export function getDb(): Promise<Database> {
   const request = cloudflareRequest();

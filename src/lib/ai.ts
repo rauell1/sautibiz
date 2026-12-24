@@ -1,40 +1,67 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { cloudflareRequest } from "./cloudflare";
 import type { Queryable } from "./db";
 import { parseCommand } from "./language/parse";
 import { UNITS } from "./language/units";
 import type { Business, Command, Product } from "./types";
 
 /*
- * Claude turns loosely worded speech into one of the app's commands. It never
+ * AI turns loosely worded speech into one of the app's commands. It never
  * sees sales figures, never writes to the database and never states an amount
  * to the owner: code does all of that from the command it returns.
+ *
+ * Claude is used when there is a key for it, otherwise Cloudflare Workers AI
+ * when the app runs there, otherwise the built-in parser.
  */
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-6";
 const TIMEOUT_MS = 12_000;
 
+/**
+ * Tried in order. Both were the most accurate with spoken Kiswahili of the
+ * models compared in docs/demo-and-testing.md. Cloudflare retires models, so
+ * there is always a second one.
+ */
+const WORKERS_MODELS: { name: string; options: object }[] = [
+  { name: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", options: { chat_template_kwargs: { thinking: false, enable_thinking: false } } },
+  { name: "@cf/thinkingmachines/inkling-2-small", options: { reasoning_effort: "low" } },
+];
+const WORKERS_TIMEOUT_MS = 6_000;
+
+/** Practice shops are open to anyone, so they share a small daily allowance. */
+const DEMO_LIMIT = 40;
+const ALL_DEMOS_LIMIT = 2_000;
+
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 }));
 
-export const aiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+type Ask = <T extends z.ZodType>(schema: T, system: string, user: string) => Promise<z.infer<T>>;
 
-/** Counts one call against the shop's daily allowance. Returns false once it is used up. */
-async function allowed(db: Queryable, business: Business): Promise<boolean> {
-  if (!aiConfigured() || (business.isDemo && process.env.DEMO_USES_AI !== "true")) return false;
+function provider(business: Business): Ask | null {
+  if (process.env.ANTHROPIC_API_KEY && (!business.isDemo || process.env.DEMO_USES_AI === "true")) return askClaude;
+  return cloudflareRequest()?.env.AI ? askWorkersAi : null;
+}
+
+/** Picks the AI to use and counts one call against the shop's daily allowance. Returns null once it is used up. */
+async function nextAsk(db: Queryable, business: Business): Promise<Ask | null> {
+  const ask = provider(business);
+  if (!ask) return null;
   const limit = Number(process.env.AI_DAILY_LIMIT) || 300;
   const rows = await db.query(
     `update businesses set
        ai_calls = case when ai_calls_day = current_date then ai_calls + 1 else 1 end,
        ai_calls_day = current_date
-     where id = $1 and (ai_calls_day is distinct from current_date or ai_calls < $2) returning id`,
-    [business.id, limit],
+     where id = $1 and (ai_calls_day is distinct from current_date or ai_calls < $2)
+       and (not is_demo or (select coalesce(sum(ai_calls), 0) from businesses where is_demo and ai_calls_day = current_date) < $3)
+     returning id`,
+    [business.id, business.isDemo ? Math.min(limit, DEMO_LIMIT) : limit, ALL_DEMOS_LIMIT],
   );
-  return rows.length > 0;
+  return rows.length > 0 ? ask : null;
 }
 
-async function ask<T extends z.ZodType>(schema: T, system: string, user: string): Promise<z.infer<T>> {
+const askClaude: Ask = async (schema, system, user) => {
   const response = await getClient().beta.messages.create({
     model: MODEL,
     max_tokens: 4000,
@@ -47,7 +74,37 @@ async function ask<T extends z.ZodType>(schema: T, system: string, user: string)
   if (response.stop_reason !== "end_turn") throw new Error(`Claude stopped early: ${response.stop_reason}`);
   const text = response.content.map((block) => (block.type === "text" ? block.text : "")).join("");
   return schema.parse(JSON.parse(text));
-}
+};
+
+const Completion = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
+});
+
+const askWorkersAi: Ask = async (schema, system, user) => {
+  const ai = cloudflareRequest()!.env.AI!;
+  const { $schema: _, ...shape } = z.toJSONSchema(schema) as Record<string, unknown>;
+  let failure: unknown;
+  for (const { name, options } of WORKERS_MODELS) {
+    try {
+      const response = await ai.run(name, {
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name: "result", strict: true, schema: shape } },
+        max_tokens: 1500,
+        temperature: 0,
+        ...options,
+      }, { signal: AbortSignal.timeout(WORKERS_TIMEOUT_MS) });
+      return schema.parse(JSON.parse(Completion.parse(response).choices[0]!.message.content));
+    } catch (error) {
+      console.error(`Workers AI model ${name} failed:`, describe(error));
+      failure = error;
+    }
+  }
+  throw failure;
+};
+
+/** "Sugar (also called: sukari)", one product on each line. */
+const shopList = (products: Product[]) =>
+  products.map((p) => (p.aliases.length ? `${p.name} (also called: ${p.aliases.join(", ")})` : p.name)).join("\n");
 
 /** One flat shape for all commands. Fields a command does not use are null. */
 export const Heard = z.object({
@@ -130,14 +187,14 @@ Rules:
 - unit is one of: ${Object.keys(UNITS).join(", ")}.
 - Set every field a command does not use to null, and items to an empty list.`;
 
-/** Understands what the owner said, with Claude when available and the built-in parser otherwise. */
+/** Understands what the owner said, with AI when available and the built-in parser otherwise. */
 export async function interpret(db: Queryable, business: Business, text: string, products: Product[]): Promise<Command> {
-  if (await allowed(db, business)) {
+  const ask = await nextAsk(db, business);
+  if (ask) {
     try {
-      const shopList = products.map((p) => [p.name, ...p.aliases].join(" / ")).join("\n");
-      return toCommand(await ask(Heard, INTERPRET, `Products in the shop:\n${shopList || "(none yet)"}\n\nThe owner said:\n${text}`));
+      return toCommand(await ask(Heard, INTERPRET, `Products in the shop:\n${shopList(products) || "(none yet)"}\n\nThe owner said:\n${text}`));
     } catch (error) {
-      console.error("Claude could not interpret a command, using the built-in parser:", describe(error));
+      console.error("AI could not interpret a command, using the built-in parser:", describe(error));
     }
   }
   return parseCommand(text);
@@ -156,14 +213,14 @@ const INQUIRY = `You sort messages that customers send to a small shop in Kenya.
 - routine: true only if the whole message is answered by saying whether those products are in stock and what they cost. It is false for orders, quantities, delivery, credit, discounts, complaints, or any product that is not in the list.`;
 
 export async function readInquiry(db: Queryable, business: Business, text: string, products: Product[]) {
-  if (!(await allowed(db, business))) return null;
+  const ask = await nextAsk(db, business);
+  if (!ask) return null;
   try {
-    const shopList = products.map((p) => [p.name, ...p.aliases].join(" / ")).join("\n");
-    const result = await ask(Inquiry, INQUIRY, `Shop list:\n${shopList}\n\nCustomer message:\n${text}`);
+    const result = await ask(Inquiry, INQUIRY, `Shop list:\n${shopList(products)}\n\nCustomer message:\n${text}`);
     const found = products.filter((p) => result.products.includes(p.name));
     return { products: found, language: result.language, routine: result.routine && found.length === result.products.length };
   } catch (error) {
-    console.error("Claude could not read a customer message, using the built-in rules:", describe(error));
+    console.error("AI could not read a customer message, using the built-in rules:", describe(error));
     return null;
   }
 }
