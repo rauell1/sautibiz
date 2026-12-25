@@ -25,6 +25,44 @@ export function createRecognition(lang: Lang): Recognition | null {
   return recognition;
 }
 
+export interface Listening { /** Ends early and uses what was heard. */ stop: () => void; /** Ends and forgets it. */ abort: () => void }
+
+/** Listens for one sentence. Returns null when this browser cannot listen at all. */
+export function listenOnce(lang: Lang, on: { hearing: (text: string) => void; done: (heard: string, failed: string) => void }): Listening | null {
+  const r = createRecognition(lang);
+  if (!r) return null;
+  let heard = "";
+  let failed = "";
+  let over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    on.done(heard.trim(), failed);
+  };
+  r.onresult = (event) => {
+    if (over) return;
+    heard = Array.from(event.results).map((result) => result[0].transcript).join(" ");
+    on.hearing(heard);
+  };
+  r.onerror = (event) => { failed = event.error; };
+  r.onend = finish;
+  try {
+    r.start();
+  } catch {
+    failed = "not-allowed";
+    // Reported a moment later, like every other result.
+    setTimeout(finish);
+  }
+  return { stop: () => r.stop(), abort: () => { over = true; r.abort(); } };
+}
+
+/** Why nothing was heard, in words the owner can act on. An empty text means they stopped it themselves. */
+export function whyNotHeard(failed: string, t: { micBlocked: string; voiceOffline: string; notHeard: string }): string {
+  if (failed === "not-allowed" || failed === "service-not-allowed") return t.micBlocked;
+  if (failed === "network") return t.voiceOffline;
+  return failed === "aborted" ? "" : t.notHeard;
+}
+
 function voiceFor(lang: Lang): SpeechSynthesisVoice | undefined {
   const voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
   return voices.find((v) => /-KE/i.test(v.lang)) ?? voices[0];

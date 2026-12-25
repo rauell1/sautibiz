@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ReadAloud } from "@/components/read-aloud";
+import { Goods } from "@/components/art";
+import { WeekChart } from "@/components/week-chart";
 import { spokenReport } from "@/lib/assistant";
 import { getDb } from "@/lib/db";
+import { pictureOf } from "@/lib/goods";
 import { amountOf } from "@/lib/language/units";
 import { list, money, speaker } from "@/lib/say";
 import { requireBusiness } from "@/lib/session";
-import { getReport } from "@/lib/shop";
+import { getReport, getWeekSales } from "@/lib/shop";
 import type { Period } from "@/lib/types";
 import { fill, ui } from "@/lib/ui";
 
@@ -20,7 +23,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const periods = Object.keys(t.periods) as Period[];
   const asked = (await searchParams).period as Period;
   const period = periods.includes(asked) ? asked : "today";
-  const report = await getReport(await getDb(), business, period);
+  const db = await getDb();
+  const report = await getReport(db, business, period);
+  const week = await getWeekSales(db, business);
   const m = (cents: number) => money(cents, currency);
   return (
     <div className="stack">
@@ -31,7 +36,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
       <ReadAloud key={period} text={spokenReport(speaker(language, currency), report)} settings={settings} t={t} />
-      <dl className="figures panel">
+      <dl className="figures">
         <div><dt>{t.sales}</dt><dd>{m(report.salesCents)}</dd></div>
         <div><dt>{t.expenses}</dt><dd>{m(report.expensesCents)}</dd></div>
         <div><dt>{report.profitCents < 0 ? t.loss : t.profit}</dt><dd>{m(Math.abs(report.profitCents))}</dd></div>
@@ -39,6 +44,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {report.missingCost.length > 0 && <p>{fill(t.missingCost, { names: list(report.missingCost, language) })}</p>}
 
       <div className="columns">
+      <section>
+        <h2>{t.lastDays}</h2>
+        <WeekChart days={week} t={t} currency={currency} amounts />
+      </section>
       <section>
         <h2>{t.bestSellers}</h2>
         {report.best.length ? (
@@ -57,7 +66,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <section>
         <h2>{t.restock}</h2>
         {report.low.length
-          ? <ul className="lines pairs">{report.low.map((p) => <li key={p.id}><span>{p.name}<span className="sr">: </span></span><span className="bad">{amountOf(p.stock, p.unit, language)}</span></li>)}</ul>
+          ? <ul className="shelf">{report.low.map((p) => <li key={p.id}><Goods name={pictureOf(p)} /><span><b>{p.name}</b><span className="sr">: </span><span className="bad">{amountOf(p.stock, p.unit, language)}</span></span></li>)}</ul>
           : <p>{t.stockGood}</p>}
       </section>
       {report.stock.length > 0 && (

@@ -5,19 +5,19 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useAssistant } from "./assistant";
 import { Icon } from "./icon";
+import { SpeakSurface } from "./speak-button";
+import { Wave } from "./wave";
 
 export function SpeakButton() {
   const { t, state, press, button } = useAssistant();
-  return (
-    <button ref={button} type="button" className="speak" data-state={state} onClick={press} aria-disabled={state === "thinking"}>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="24" y="8" width="16" height="28" rx="8" fill="currentColor" />
-        <path d="M15 30a17 17 0 0 0 34 0M32 47v9" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-      </svg>
-      <span className="label">{state === "listening" ? t.listening : state === "thinking" ? t.thinking : t.press}</span>
-    </button>
-  );
+  const label = state === "listening" ? t.listening : state === "thinking" ? t.thinking : t.press;
+  return <SpeakSurface state={state} label={label} onPress={press} button={button} />;
 }
+
+/** The owner's own words, on the right as in any chat. */
+export const Said = ({ who, text }: { who: string; text: string }) => (
+  <div className="said"><Wave text={text} /><p><span className="sr">{who}: </span>{text}</p></div>
+);
 
 /** What was heard, the reply, and the buttons that answer it. */
 function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
@@ -26,10 +26,9 @@ function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
   const current = latest?.reply;
   return (
     <>
-      {latest && <p className="quiet">{t.you}: {latest.said}</p>}
+      {latest && <Said who={t.you} text={latest.said} />}
       <div className="reply" aria-live={live} aria-atomic={live && "true"}>
-        {current?.kind === "saved" && <Icon name="done" />}
-        {current?.kind === "problem" && <Icon name="problem" />}
+        {current?.kind === "saved" ? <Icon name="done" /> : current?.kind === "problem" ? <Icon name="problem" /> : <Wave text={current?.text ?? empty ?? ""} />}
         <p key={latest?.id ?? 0}>{current?.text ?? empty}</p>
       </div>
       {current?.confirmId && (
@@ -124,13 +123,13 @@ export function Talk({ greeting, today, isNew }: { greeting: string; today: Reac
   const welcome = isNew && !latest;
   return (
     <div className="talk">
-      <div className="stack">
-        <h1>{welcome ? t.newTitle : t.talkTitle}</h1>
+      <div className="conversation stack">
+        <h1 className={welcome ? "" : "sr"}>{welcome ? t.newTitle : t.talkTitle}</h1>
         <SpeakButton />
-        {hearing && <p className="heard" aria-hidden="true">{hearing}</p>}
-        <p role="alert" className={notice ? "" : "sr"}>{notice}</p>
+        {hearing && <div className="said" aria-hidden="true"><Wave text={hearing} /><p>{hearing}</p></div>}
+        <p role="alert" className={notice ? "note" : "sr"}>{notice}</p>
 
-        <section ref={answer} className="panel answer" data-kind={latest?.reply.kind} aria-label={t.latest}>
+        <section ref={answer} className="answer" data-kind={latest?.reply.kind} aria-label={t.latest}>
           <Reply empty={isNew ? t.newHint : greeting} live={silent ? "polite" : "off"} />
           {welcome && (
             <div className="row">
@@ -139,11 +138,7 @@ export function Talk({ greeting, today, isNew }: { greeting: string; today: Reac
             </div>
           )}
         </section>
-        {!isNew && today}
         <TypeForm />
-      </div>
-
-      <div className="stack">
         {!isNew && (
           <section>
             <h2>{t.tryTitle}</h2>
@@ -160,14 +155,15 @@ export function Talk({ greeting, today, isNew }: { greeting: string; today: Reac
             <ol className="log">
               {earlier.map((turn) => (
                 <li key={turn.id}>
-                  <p className="quiet">{t.you}: {turn.said}</p>
-                  <p>{t.app}: {turn.reply.text}</p>
+                  <Said who={t.you} text={turn.said} />
+                  <p><span className="sr">{t.app}: </span>{turn.reply.text}</p>
                 </li>
               ))}
             </ol>
           </section>
         )}
       </div>
+      {!isNew && today}
     </div>
   );
 }

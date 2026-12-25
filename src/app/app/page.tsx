@@ -1,10 +1,14 @@
 import Link from "next/link";
+import { Goods } from "@/components/art";
 import { AskButton, Talk } from "@/components/talk";
+import { WeekChart } from "@/components/week-chart";
 import { getDb } from "@/lib/db";
 import { countWaiting } from "@/lib/messages";
-import { list, money } from "@/lib/say";
+import { pictureOf } from "@/lib/goods";
+import { amountOf } from "@/lib/language/units";
+import { money } from "@/lib/say";
 import { requireBusiness } from "@/lib/session";
-import { getReport } from "@/lib/shop";
+import { getReport, getWeekSales } from "@/lib/shop";
 import { fill, ui } from "@/lib/ui";
 
 export default async function TalkPage() {
@@ -14,24 +18,23 @@ export default async function TalkPage() {
   const db = await getDb();
   const report = await getReport(db, business, "today");
   const waiting = await countWaiting(db, business.id);
-  const names = report.low.map((p) => p.name);
-  const low = names.length > 3 ? String(names.length) : list(names, language);
-  const rows = [
-    { href: "/app/reports", label: t.soldToday, value: money(report.salesCents, business.currency) },
-    { href: "/app/stock", label: t.runningLow, value: low || t.nobody, urgent: names.length > 0 },
-    { href: "/app/messages", label: t.waitingMessages, value: waiting ? String(waiting) : t.nobody },
-  ];
+  const week = await getWeekSales(db, business);
   const today = (
-    <section aria-labelledby="today">
-      <h2 id="today">{t.todayTitle}</h2>
-      <ul className="lines today">
-        {rows.map((r) => (
-          <li key={r.href}>
-            <Link href={r.href}><span>{r.label}<span className="sr">:</span></span> <strong className={r.urgent ? "bad" : ""}>{r.value}</strong></Link>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="today" className="today">
+      <h2 id="today" className="sr">{t.todayTitle}</h2>
+      <Link href="/app/reports" className="total"><span>{t.soldToday}<span className="sr">:</span></span> <strong>{money(report.salesCents, business.currency)}</strong></Link>
+      <WeekChart days={week} t={t} currency={business.currency} />
       <AskButton text={t.todayAsk} className="hear">{t.hearToday}</AskButton>
+      <h3>{t.runningLow}</h3>
+      {report.low.length ? (
+        <ul className="shelf">
+          {report.low.slice(0, 4).map((p) => (
+            <li key={p.id}><Goods name={pictureOf(p)} /><span><b>{p.name}</b><span className="sr">, </span><span className="bad">{amountOf(p.stock, p.unit, language)}</span></span></li>
+          ))}
+        </ul>
+      ) : <p>{t.nobody}</p>}
+      {report.low.length > 4 && <Link href="/app/stock" className="more">{t.seeStock}</Link>}
+      <Link href="/app/messages" className="waiting"><span>{t.waitingMessages}<span className="sr">:</span></span> <strong>{waiting || t.nobody}</strong></Link>
     </section>
   );
   return <Talk greeting={fill(t.greeting, { name: business.ownerName })} today={today} isNew={!report.stock.length} />;

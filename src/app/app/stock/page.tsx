@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { removeProductAction } from "../../actions";
+import { Goods } from "@/components/art";
 import { ConfirmButton } from "@/components/forms";
 import { AskButton, QuickButtons } from "@/components/talk";
 import { ProductForm } from "@/components/product-form";
 import { getDb } from "@/lib/db";
+import { pictureOf } from "@/lib/goods";
 import { amountOf, unitName, UNITS } from "@/lib/language/units";
 import { money } from "@/lib/say";
 import { requireBusiness } from "@/lib/session";
@@ -23,8 +25,8 @@ export default async function StockPage() {
   const units = Object.keys(UNITS).map((key) => ({ key, name: unitName(key, language) }));
   return (
     <div className="stack">
+      <div className="page-top">
       <h1>{t.stock}</h1>
-      {!products.length && <p>{t.noProducts}</p>}
       <div className="adders">
       <AskButton text={t.setupAsk} className="primary" byVoice>{t.addBySpeaking}</AskButton>
       <details open={!products.length} className="add">
@@ -32,10 +34,13 @@ export default async function StockPage() {
         <div className="panel"><ProductForm t={t} units={units} /></div>
       </details>
       </div>
-      <ul className="lines goods">
+      </div>
+      {!products.length && <p>{t.noProducts}</p>}
+      <ul className="goods">
         {products.map((p) => (
           <li key={p.id}>
-            <div>
+            <div className="stand"><Goods name={pictureOf(p)} /></div>
+            <div className="about">
               <h2>{p.name}</h2>
               <p className="quiet">{fill(t.per, { price: money(p.priceCents, business.currency), unit: unitName(p.unit, language) })}</p>
             </div>

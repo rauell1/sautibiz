@@ -2,17 +2,21 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-800.css";
+import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./globals.css";
 import { currentBusiness } from "@/lib/session";
 import { defaultSettings } from "@/lib/types";
+import { SITE_URL } from "@/lib/site";
 import { ui } from "@/lib/ui";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  twitter: { card: "summary_large_image" },
   title: { default: "SautiBiz", template: "%s | SautiBiz" },
   description: "Record sales, check stock and hear your business report by speaking, in English or Kiswahili.",
 };
 // Zooming stays enabled: people with low vision depend on it.
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffc61a" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f6e63" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = (await currentBusiness())?.settings ?? defaultSettings;

@@ -1,3 +1,15 @@
+import done from "@/art/icon-done.webp";
+import history from "@/art/icon-history.webp";
+import messages from "@/art/icon-messages.webp";
+import problem from "@/art/icon-problem.webp";
+import reports from "@/art/icon-reports.webp";
+import settings from "@/art/icon-settings.webp";
+import stock from "@/art/icon-stock.webp";
+import talk from "@/art/icon-talk.webp";
+import { Art } from "./art";
+
+const ART = { done, history, messages, problem, reports, settings, stock, talk };
+
 const PATHS = {
   talk: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
   stock: "M4 8l8-4 8 4v8l-8 4-8-4ZM4 8l8 4 8-4M12 12v8",
@@ -9,11 +21,17 @@ const PATHS = {
   problem: "M12 7v6M12 16.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
 } as const;
 
-/** Always decorative: every icon sits next to words that say the same thing. */
+/**
+ * Always decorative: every icon sits next to words that say the same thing.
+ * The 3D picture gives way to a plain line drawing in the highest contrast colours.
+ */
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d={PATHS[name]} />
-    </svg>
+    <span className="icon">
+      <Art src={ART[name]} className="art" eager />
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={PATHS[name]} />
+      </svg>
+    </span>
   );
 }

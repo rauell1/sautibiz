@@ -1,20 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Queryable } from "./db";
 import { draftReply } from "./messages";
+import { GOODS } from "./samples";
 import type { Business, Product } from "./types";
-
-type Sample = [en: string, sw: string, unit: string, price: number, cost: number, stock: number, low: number, aliases: string[]];
-
-const GOODS: Sample[] = [
-  ["Sugar", "Sukari", "packet", 160, 135, 20, 6, ["sukari", "sugar"]],
-  ["Cooking oil", "Mafuta ya kupikia", "litre", 320, 270, 18, 5, ["mafuta", "oil", "cooking oil"]],
-  ["Maize flour", "Unga wa mahindi", "packet", 190, 165, 14, 6, ["unga", "flour", "maize flour", "unga wa ugali"]],
-  ["Bread", "Mkate", "loaf", 70, 58, 12, 5, ["mkate", "mikate", "bread"]],
-  ["Milk", "Maziwa", "packet", 60, 50, 7, 8, ["maziwa", "milk"]],
-  ["Eggs", "Mayai", "piece", 18, 13, 60, 30, ["mayai", "yai", "eggs"]],
-  ["Rice", "Mchele", "kilogram", 180, 145, 25, 8, ["mchele", "rice"]],
-  ["Soap", "Sabuni", "bar", 55, 40, 3, 5, ["sabuni", "soap"]],
-];
 
 /**
  * Fills a practice shop: goods, a day of trading that adds up to KES 4,500, and two customer messages.
@@ -51,6 +39,7 @@ export async function seedDemo(tx: Queryable, business: Business): Promise<void>
     id: randomUUID(), kind: "expense", note, total_cents: cents, days_ago: daysAgo, items: [],
   });
   const trading = [
+    ...EARLIER.map((sold, index) => sale(sold, EARLIER.length + 1 - index)),
     sale(YESTERDAY, 1),
     expense(45000, sw ? "umeme" : "electricity", 1),
     ...Object.entries(TODAY).map(([name, quantity]) => sale({ [name]: quantity }, 0)),
@@ -98,3 +87,11 @@ export async function seedDemo(tx: Queryable, business: Business): Promise<void>
 
 const TODAY: Record<string, number> = { Sugar: 5, "Cooking oil": 4, "Maize flour": 4, Bread: 5, Milk: 5, Rice: 5, Soap: 2 };
 const YESTERDAY: Record<string, number> = { Sugar: 8, "Cooking oil": 3, Bread: 9, Eggs: 30, Soap: 4 };
+/** Two to six days ago, oldest first, so the week in the reports has a shape. */
+const EARLIER: Record<string, number>[] = [
+  { Sugar: 4, Bread: 8, Milk: 10, "Cooking oil": 2 },
+  { "Maize flour": 6, "Cooking oil": 4, Sugar: 5, Bread: 7 },
+  { Bread: 6, Milk: 8, Soap: 5 },
+  { Rice: 6, "Cooking oil": 5, Sugar: 6, Eggs: 30, Milk: 6 },
+  { "Maize flour": 8, "Cooking oil": 5, Bread: 9, Rice: 4, Sugar: 5, Soap: 4 },
+];

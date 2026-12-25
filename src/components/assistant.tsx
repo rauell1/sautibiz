@@ -4,20 +4,20 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { AssistantReply, Settings } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
-import { canSpeak, createRecognition, speak, stopSpeaking, tone, type Recognition } from "./voice";
+import type { SpeakState } from "./speak-button";
+import { canSpeak, createRecognition, listenOnce, speak, stopSpeaking, tone, whyNotHeard, type Listening } from "./voice";
 
 /*
  * One conversation for the whole app, so the yellow button works the same way
  * on every page and a question is not lost when the owner moves to another one.
  */
 
-type State = "idle" | "listening" | "thinking" | "speaking";
 export interface Turn { id: number; said: string; reply: AssistantReply }
 interface AskOptions { actionId?: string; byVoice?: boolean; quick?: { do: "sale" | "stock"; productId: string } }
 
 interface Assistant {
   t: UiText;
-  state: State;
+  state: SpeakState;
   turns: Turn[];
   /** What the microphone has picked up so far. */
   hearing: string;
@@ -45,13 +45,13 @@ const problem = (text: string): AssistantReply => ({ text, kind: "problem", expe
 export function AssistantProvider({ t, settings, children }: { t: UiText; settings: Settings; children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const [state, setState] = useState<State>("idle");
+  const [state, setState] = useState<SpeakState>("idle");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [hearing, setHearing] = useState("");
   const [notice, setNotice] = useState("");
   const [silent, setSilent] = useState(!settings.speak);
   const [open, setOpen] = useState(false);
-  const recognition = useRef<Recognition | null>(null);
+  const recognition = useRef<Listening | null>(null);
   const busy = useRef(false);
   const spoken = useRef(false);
   const count = useRef(0);
@@ -114,43 +114,28 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
   const listen = useCallback(() => {
     stopSpeaking();
     setOpen(true);
-    const r = createRecognition(language);
-    if (!r) {
+    recognition.current?.abort();
+    const active = listenOnce(language, {
+      hearing: setHearing,
+      done: (heard, failed) => {
+        recognition.current = null;
+        tone("stop");
+        if (heard) return void ask(heard, { byVoice: true });
+        setState("idle");
+        setNotice(whyNotHeard(failed, t));
+      },
+    });
+    recognition.current = active;
+    if (!active) {
       setNotice(t.noMic);
       // The field may only appear with this press.
       setTimeout(() => field.current?.focus());
       return;
     }
-    recognition.current?.abort();
-    recognition.current = r;
-    let heard = "";
-    let failed = "";
-    r.onresult = (event) => {
-      heard = Array.from(event.results).map((result) => result[0].transcript).join(" ");
-      setHearing(heard);
-    };
-    r.onerror = (event) => { failed = event.error; };
-    r.onend = () => {
-      if (recognition.current !== r) return;
-      recognition.current = null;
-      tone("stop");
-      if (heard.trim()) return void ask(heard, { byVoice: true });
-      setState("idle");
-      if (failed === "not-allowed" || failed === "service-not-allowed") setNotice(t.micBlocked);
-      else if (failed === "network") setNotice(t.voiceOffline);
-      else if (failed !== "aborted") setNotice(t.notHeard);
-    };
     setNotice("");
     setHearing("");
     tone("start");
-    try {
-      r.start();
-      setState("listening");
-    } catch {
-      recognition.current = null;
-      setState("idle");
-      setNotice(t.micBlocked);
-    }
+    setState("listening");
   }, [ask, language, t]);
 
   useEffect(() => { listenRef.current = listen; }, [listen]);

@@ -141,7 +141,7 @@ export function speaker(lang: Lang, currency: string) {
     keptMessage: () => (en ? "I did not send it. The message is still waiting." : "Sijatuma. Ujumbe bado unasubiri."),
 
     // Answers
-    today: (r: Report, waiting: number) => {
+    today: (r: Pick<Report, "saleCount" | "salesCents" | "low" | "stock">, waiting: number) => {
       const sold = !r.saleCount
         ? en ? "You have not recorded a sale today." : "Hujarekodi mauzo leo."
         : en
