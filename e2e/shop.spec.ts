@@ -268,6 +268,7 @@ test("writes down a debt by voice and takes a payment by touch", async ({ page }
   await hear(page, "Mary took two packets of sugar on credit");
   const dock = page.getByRole("region", { name: "Talk to your shop" });
   await expect(dock).toContainText("Mary is a new name in your debt book.");
+  await expect.poll(() => listening(page)).toBe(2);
   await hear(page, "yes");
   const mary = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Mary", exact: true }) });
   await expect(mary).toContainText("KES 320");
