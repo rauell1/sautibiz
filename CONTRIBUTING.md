@@ -36,3 +36,7 @@ Thank you for helping. Reports from shop owners with disabilities are worth the 
 | `supabase/migrations` | Database changes. Add a new file, never edit an old one |
 | `tests`, `e2e` | Tests of the rules, and tests in a browser |
 | `tools/art` | The 3D models behind the pictures |
+
+## Licence
+
+SautiBiz uses the [MIT licence](LICENSE). By contributing, you agree that your work is shared under it.
