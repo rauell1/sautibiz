@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Goods } from "@/components/art";
+import { Install } from "@/components/install";
 import { AskButton, Talk } from "@/components/talk";
 import { WeekChart } from "@/components/week-chart";
 import { getDb } from "@/lib/db";
@@ -38,6 +39,7 @@ export default async function TalkPage() {
       {report.low.length > 4 && <Link href="/app/stock" className="more">{t.seeStock}</Link>}
       <Link href="/app/debts" className="waiting"><span>{t.owedNow}<span className="sr">:</span></span> <strong>{money(owed, business.currency)}</strong></Link>
       <Link href="/app/messages" className="waiting"><span>{t.waitingMessages}<span className="sr">:</span></span> <strong>{waiting || t.nobody}</strong></Link>
+      {!business.isDemo && <Install lang={language} rate={business.settings.rate}><h3>{t.installTitle}</h3></Install>}
     </section>
   );
   return <Talk greeting={fill(t.greeting, { name: business.ownerName })} today={today} isNew={!report.stock.length} />;

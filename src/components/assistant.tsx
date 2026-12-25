@@ -95,8 +95,9 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
       const post = () => fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       let reply: AssistantReply;
       try {
-        const response = await post().catch(post);
-        reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
+        // Without internet nothing leaves the phone, so the owner can be told for certain that nothing was saved.
+        const response = navigator.onLine ? await post().catch(post) : null;
+        reply = !response ? problem(t.noInternet) : response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
       } catch {
         reply = problem(t.offline);
       }

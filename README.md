@@ -100,6 +100,7 @@ npm run build && npm run test:e2e
 | `/` | The shopfront, with a working trial that stays in the browser and records nothing |
 | `/questions`, `/about`, `/privacy`, `/contact` | Information for visitors. Add `?lang=sw` for Kiswahili |
 | `/signup`, `/login`, `/reset` | Open a shop, come back to one, or set a new password with a recovery code |
+| `/offline.html` | What `public/sw.js` shows when there is no internet. No shop records are kept on the phone |
 | `/app` | The shop: Talk, Stock, Debts, Reports, Messages, History and Settings |
 
 The email address on the Contact page is `CONTACT_EMAIL` in `src/lib/site.ts`. It is a placeholder that cannot receive messages until you replace it.
