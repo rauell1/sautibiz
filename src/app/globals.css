@@ -395,7 +395,23 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
 @media (max-width: 48em) {
   [data-size="largest"] {
     .menu, .top-links { gap: 0; }
-    .menu a, .top-links a { min-height: 1.75rem; padding: 0.1rem 0.45rem; font-size: 0.82rem; border-radius: 0.4rem; }
+    /* As many words on a line as fit, so the menu leaves room for the page. */
+    .menu { flex: 1 1 100%; min-width: 0; }
+    .menu a { gap: 0.3rem; }
+    .menu .pending { position: absolute; }
+    .chart { font-size: 0.82rem; }
+    .menu a, .top-links a { min-height: 48px; padding: 0.1rem 0.45rem; font-size: 0.8rem; line-height: 1.2; border-radius: 0.4rem; }
+    .count { min-width: 1.1rem; padding: 0 0.25rem; font-size: 0.7rem; line-height: 1.1rem; }
+    .app .speak { font-size: 1rem; }
+    .app .speak .mic { width: 2rem; height: 2rem; }
+    .app .speak .label { padding-block: 0.1rem; }
+    .today .waiting { flex-wrap: wrap; gap: 0 0.75rem; }
+    .panel, .today { padding: 0.75rem; }
+    .field, .type, .row, .cards > li { min-width: 0; }
+    .row > *, .type > * { max-width: 100%; }
+    button, .button { padding-inline: 0.75rem; overflow-wrap: anywhere; }
+    table { font-size: 0.8rem; line-height: 1.3; }
+    th, td { padding-right: 0.4rem; overflow-wrap: anywhere; }
     .bar .brand { min-height: 2.2rem; font-size: 1rem; }
     .bar .logo { width: 1.5rem; height: 1.5rem; }
     .notice p { font-size: 0.8rem; }
@@ -405,6 +421,7 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
 @media (max-width: 48em) and (min-height: 32em) {
   .app { --menu: 0rem; --height: clamp(4rem, 14vh, 6rem); padding-bottom: var(--height); }
   html:has(.app) { scroll-padding-bottom: 7.5rem; }
+  [data-size="largest"] .app { --height: 3.4rem; }
   .app .wrap { padding-bottom: 7rem; }
   .app:has(.talk) .wrap { padding-bottom: 2.5rem; }
   .dock { inset: auto 0 var(--menu); width: auto; }
@@ -495,6 +512,13 @@ div.shelf { margin-top: 2.5rem; gap: 0.5rem; }
 .looks li:nth-child(2) { font-size: 1.3rem; }
 .looks li:nth-child(3) { font-size: 1.6rem; }
 .looks span { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 0.5rem; background: var(--speak); }
+.install ol { margin: 0 0 1.25rem; padding-left: 1.5rem; list-style: decimal; }
+.install li { padding-left: 0.25rem; margin-bottom: 0.4rem; }
+.today .install { margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+/* Already opened from the home screen. */
+@media (display-mode: standalone) {
+  .install { display: none; }
+}
 .email { font-size: 1.35rem; font-weight: 700; }
 .email a { display: inline-flex; align-items: center; min-height: 3rem; overflow-wrap: anywhere; }
 .questions { max-width: 44rem; }

@@ -24,6 +24,7 @@ import { openDatabase } from "./database";
 import { sendQueue } from "./send";
 import { openOfflineShop, type OfflineShop } from "./shop";
 import { onRefresh, usePathname } from "./stand-ins/navigation";
+import { fitTextSize } from "@/components/text-size";
 import { addToQueue, queueOf, savedShop } from "./store";
 
 /** The shop on the phone. The service worker shows it on every /app address while there is no internet. */
@@ -126,7 +127,7 @@ function History({ t, shop, view, reload }: { t: UiText; shop: OfflineShop; view
   const undo = async (id: string) => {
     try {
       await shop.undo(id);
-      setMessage(t.undone);
+      setMessage(`${t.undone}. ${t.waitingToSend}.`);
     } catch (error) {
       const code = error instanceof ShopError ? error.code : "";
       setMessage(code === "not_enough_stock" ? t.cannotUndo : code === "already_paid" ? t.alreadyPaid : t.failed);
@@ -197,7 +198,7 @@ function App({ shop, savedAt, first }: { shop: OfflineShop; savedAt: number; fir
           <Awning />
           <div className="notice" role="status">
             <p>
-              <strong>{t.noInternet}.</strong> {fill(t.asOf, { time: time.format(savedAt) })} {fill(t.toSend, { count: String(view.waiting.length) })}
+              <strong>{t.noInternetTitle}.</strong> {fill(t.asOf, { time: time.format(savedAt) })} {fill(t.toSend, { count: String(view.waiting.length) })}
             </p>
           </div>
           <Notices t={t} shop={business.id} version={0} />
@@ -227,6 +228,7 @@ function Closed({ text, retry }: { text: string; retry: string }) {
 
 async function start() {
   const page = document.documentElement;
+  fitTextSize();
   page.setAttribute("data-offline", "");
   const root = createRoot(document.getElementById("root")!);
   const saved = await savedShop().catch(() => undefined);

@@ -1,14 +1,15 @@
 /* global FILES, VERSION */
 
 /*
- * Only the Android app registers this. It keeps the shop on the phone ready
+ * Only the Android app registers this, for /app and the pages under it. The other pages
+ * keep the worker that every browser gets, public/sw.js. It keeps the shop on the phone ready
  * and shows it when the website does not answer. Everything else goes to
  * the internet as usual.
  */
 
 // FILES and VERSION are filled in by scripts/build-offline.mjs. File names change with their contents.
 
-const CACHE = `offline-${VERSION}`;
+const CACHE = `shop-${VERSION}`;
 const PAGE = "/offline/index.html";
 const PATIENCE = 6_000;
 
@@ -30,7 +31,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    const old = (await caches.keys()).filter((name) => name.startsWith("offline-") && name !== CACHE);
+    const old = (await caches.keys()).filter((name) => name.startsWith("shop-") && name !== CACHE);
     await Promise.all(old.map((name) => caches.delete(name)));
     await self.clients.claim();
   })());

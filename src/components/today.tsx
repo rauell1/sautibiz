@@ -8,10 +8,11 @@ import { money } from "@/lib/say";
 import type { DaySales, Report } from "@/lib/shop";
 import type { Business } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
+import type { ReactNode } from "react";
 
 /** The day at a glance. Without internet, `waiting` is unknown and there is no page of reports to open. */
-export function Today({ t, business, report, week, owed, waiting }: {
-  t: UiText; business: Business; report: Report; week: DaySales[]; owed: number; waiting?: number;
+export function Today({ t, business, report, week, owed, waiting, children }: {
+  t: UiText; business: Business; report: Report; week: DaySales[]; owed: number; waiting?: number; children?: ReactNode;
 }) {
   const online = waiting !== undefined;
   const sold = <><span>{t.soldToday}<span className="sr">:</span></span> <strong>{money(report.salesCents, business.currency)}</strong></>;
@@ -32,6 +33,7 @@ export function Today({ t, business, report, week, owed, waiting }: {
       {report.low.length > 4 && <Link href="/app/stock" className="more">{t.seeStock}</Link>}
       <Link href="/app/debts" className="waiting"><span>{t.owedNow}<span className="sr">:</span></span> <strong>{money(owed, business.currency)}</strong></Link>
       {online && <Link href="/app/messages" className="waiting"><span>{t.waitingMessages}<span className="sr">:</span></span> <strong>{waiting || t.nobody}</strong></Link>}
+      {children}
     </section>
   );
 }

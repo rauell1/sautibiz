@@ -52,3 +52,10 @@ It would be a failure if a sale were lost, saved twice or put on the wrong day, 
 - The first start needs the internet, to sign in and fetch the shop.
 - Offline speech needs the language on the phone. Kiswahili may not be offered. Typing always works.
 - The app must accept older queues for good, because a phone can be offline across releases.
+
+## Added on 25 December 2026, after a check against the owner's brief
+
+- **Not saved until the server says so.** Without internet every reply says "Kept on this phone, waiting to be sent", never "saved" or "recorded". When a reply was lost, the app says it cannot tell whether it was saved, sends it again with the same id, and it is saved once.
+- **TalkBack.** While a screen reader is on, the app does not speak. Replies are announced through the page's live region. It also does not start listening by itself after a question, because the microphone would hear TalkBack. The owner presses the yellow button to answer.
+- **Text size.** The page follows the phone's text size up to 200 percent, and changes its layout along with it. A larger size chosen in Settings still counts.
+- **Two workers.** The website keeps `public/sw.js` for every browser. The app has `public/app-worker.js`, for `/app` only. Each removes only its own old copies.

@@ -1,5 +1,5 @@
 import type { Lang } from "@/lib/types";
-import { appInfo, inApp, onPhone, phoneRecognition, phoneSpeak, tell } from "./phone";
+import { appInfo, inApp, onPhone, phoneRecognition, phoneSpeak, screenReaderOn, tell } from "./phone";
 
 /** Thin wrappers over the browser's own speech recognition and speech synthesis, or the phone's inside the Android app. */
 
@@ -91,7 +91,7 @@ let speech = 0;
 
 /** Speaks sentence by sentence, because some browsers cut off long passages. */
 export function speak(text: string, lang: Lang, rate: number, done: () => void): void {
-  if (!canSpeak(lang)) return done();
+  if (!canSpeak(lang) || screenReaderOn()) return done();
   stopSpeaking();
   const mine = speech;
   if (inApp()) return phoneSpeak(text, lang, rate, () => { if (mine === speech) done(); });
@@ -133,7 +133,8 @@ export function tone(kind: "start" | "stop"): void {
     oscillator.connect(gain).connect(audio.destination);
     oscillator.start();
     oscillator.stop(audio.currentTime + 0.15);
-    navigator.vibrate?.(kind === "start" ? 40 : 20);
+    // The app vibrates by itself, also when the button on the home screen was pressed.
+    if (!inApp()) navigator.vibrate?.(kind === "start" ? 40 : 20);
   } catch {
     // A missing tone must never stop someone from speaking.
   }

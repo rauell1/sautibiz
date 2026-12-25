@@ -22,7 +22,7 @@ type ToApp =
   | { type: "addButton" | "checkUpdate" | "installUpdate" }
   | { type: "getVoice"; language: Lang };
 
-export interface AppInfo { version: string; voices: Partial<Record<Lang, boolean>>; canAddButton: boolean; update: string | null }
+export interface AppInfo { version: string; voices: Partial<Record<Lang, boolean>>; canAddButton: boolean; /** TalkBack or another screen reader is reading the screen. */ screenReader?: boolean; update: string | null }
 
 type FromApp =
   | ({ type: "app" } & AppInfo)
@@ -56,6 +56,7 @@ function port(): Port | undefined {
 
 export const inApp = () => Boolean(port());
 export const appInfo = () => info;
+export const screenReaderOn = () => info?.screenReader === true;
 export const tell = (message: ToApp) => port()?.postMessage(JSON.stringify(message));
 export function onPhone(listener: (message: FromApp) => void): () => void {
   listeners.add(listener);

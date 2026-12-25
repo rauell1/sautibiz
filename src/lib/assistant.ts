@@ -43,8 +43,10 @@ export async function respond(
   db: Database,
   business: Business,
   input: { text: string; requestId?: string; actionId?: string; quick?: { do: "sale" | "stock"; productId: string } },
+  /** On a phone without internet, where nothing is saved until the server has it. */
+  onPhone = false,
 ): Promise<AssistantReply> {
-  const say = speaker(business.settings.language, business.currency);
+  const say = speaker(business.settings.language, business.currency, onPhone);
   const open = await findOpen(db, business.id, input.actionId);
   const setup = (draft: Partial<Goods>, queue: Goods[], added: boolean, before = "") =>
     askNext(db, business, say, { draft, queue, added, before, requestId: input.requestId });

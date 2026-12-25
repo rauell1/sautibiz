@@ -37,7 +37,7 @@ const config: NextConfig = {
       },
       // The shop on the phone runs its own database, which is WebAssembly.
       { source: "/offline/:path*", headers: [{ key: "Content-Security-Policy", value: policy(" 'wasm-unsafe-eval'") }] },
-      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+      { source: "/app-worker.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };

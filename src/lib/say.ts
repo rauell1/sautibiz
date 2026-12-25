@@ -35,7 +35,11 @@ export interface SaleLine {
   totalCents: number;
 }
 
-export function speaker(lang: Lang, currency: string) {
+/** `onPhone`: without internet, a change is only kept on the phone. It must not sound saved before the server has it. */
+export function speaker(lang: Lang, currency: string, onPhone = false) {
+  const kept = lang === "en" ? "Kept on this phone, waiting to be sent." : "Iko kwenye simu hii, inasubiri kutumwa.";
+  /** How a change is confirmed: as saved, or as waiting. */
+  const done = (saved: string, rest = "") => [onPhone ? kept : saved, rest].filter(Boolean).join(" ");
   const en = lang === "en";
   const m = (cents: number) => money(cents, currency);
   const of = (p: { unit: string; name: string }, quantity: number) => amountOfProduct(quantity, p.unit, p.name, lang);
@@ -149,29 +153,39 @@ export function speaker(lang: Lang, currency: string) {
     // Saved
     savedSale: (lines: SaleLine[], total: number, low: Product[]) =>
       (en
-        ? `Your sale has been recorded. You sold ${goods(lines)} for ${m(total)}.`
-        : `Mauzo yamehifadhiwa. Umeuza ${goods(lines)} kwa ${m(total)}.`) + lowNote(low),
+        ? `${done("Your sale has been recorded.")} You sold ${goods(lines)} for ${m(total)}.`
+        : `${done("Mauzo yamehifadhiwa.")} Umeuza ${goods(lines)} kwa ${m(total)}.`) + lowNote(low),
     savedCredit: (lines: SaleLine[], who: string, owed: number, low: Product[]) =>
       (en
-        ? `Your sale has been recorded. ${who} took ${goods(lines)} on credit, and now owes you ${m(owed)}.`
-        : `Mauzo yamehifadhiwa. ${who} amechukua ${goods(lines)} kwa deni, na sasa anadaiwa ${m(owed)}.`) + lowNote(low),
+        ? `${done("Your sale has been recorded.")} ${who} took ${goods(lines)} on credit, and now owes you ${m(owed)}.`
+        : `${done("Mauzo yamehifadhiwa.")} ${who} amechukua ${goods(lines)} kwa deni, na sasa anadaiwa ${m(owed)}.`) + lowNote(low),
     savedDebt: (who: string, owed: number) =>
-      en ? `Saved. ${who} now owes you ${m(owed)}.` : `Imehifadhiwa. Sasa ${who} anadaiwa ${m(owed)}.`,
+      en ? `${done("Saved.")} ${who} now owes you ${m(owed)}.` : `${done("Imehifadhiwa.")} Sasa ${who} anadaiwa ${m(owed)}.`,
     savedPayment: (who: string, left: number) =>
       left
-        ? en ? `Payment saved. ${who} still owes you ${m(left)}.` : `Malipo yamehifadhiwa. ${who} bado anadaiwa ${m(left)}.`
-        : en ? `Payment saved. ${who} owes you nothing now.` : `Malipo yamehifadhiwa. ${who} hana deni tena.`,
+        ? en ? `${done("Payment saved.")} ${who} still owes you ${m(left)}.` : `${done("Malipo yamehifadhiwa.")} ${who} bado anadaiwa ${m(left)}.`
+        : en ? `${done("Payment saved.")} ${who} owes you nothing now.` : `${done("Malipo yamehifadhiwa.")} ${who} hana deni tena.`,
     savedStock: (lines: { product: Product; quantity: number }[]) =>
       en
-        ? `Stock updated. You now have ${goods(lines.map((l) => ({ ...l, quantity: l.product.stock })))}.`
-        : `Hisa imesasishwa. Sasa una ${goods(lines.map((l) => ({ ...l, quantity: l.product.stock })))}.`,
-    savedExpense: (amount: number) => (en ? `Expense of ${m(amount)} recorded.` : `Matumizi ya ${m(amount)} yamehifadhiwa.`),
+        ? `${done("Stock updated.")} You now have ${goods(lines.map((l) => ({ ...l, quantity: l.product.stock })))}.`
+        : `${done("Hisa imesasishwa.")} Sasa una ${goods(lines.map((l) => ({ ...l, quantity: l.product.stock })))}.`,
+    savedExpense: (amount: number) =>
+      onPhone
+        ? en ? `${done("")} You spent ${m(amount)}.` : `${done("")} Umetumia ${m(amount)}.`
+        : en ? `Expense of ${m(amount)} recorded.` : `Matumizi ya ${m(amount)} yamehifadhiwa.`,
     savedPrice: (p: Product, price: number) =>
-      en ? `${p.name} now costs ${m(price)}.` : `Bei ya ${p.name} sasa ni ${m(price)}.`,
-    savedProduct: (name: string) => (en ? `${name} has been added to your products.` : `${name} imeongezwa kwenye bidhaa zako.`),
-    savedUndo: () => (en ? "Done. That entry has been undone, and your records are corrected." : "Tayari. Rekodi hiyo imetenguliwa, na kumbukumbu zako zimerekebishwa."),
+      done("", en ? `${p.name} now costs ${m(price)}.` : `Bei ya ${p.name} sasa ni ${m(price)}.`),
+    savedProduct: (name: string) =>
+      done("", en ? `${name} has been added to your products.` : `${name} imeongezwa kwenye bidhaa zako.`),
+    savedUndo: () =>
+      onPhone
+        ? done("", en ? "You undid that entry." : "Umetengua rekodi hiyo.")
+        : en ? "Done. That entry has been undone, and your records are corrected." : "Tayari. Rekodi hiyo imetenguliwa, na kumbukumbu zako zimerekebishwa.",
     sent: (customer: string) => (en ? `Your reply to ${customer} has been sent.` : `Jibu lako kwa ${customer} limetumwa.`),
-    alreadySaved: () => (en ? "That was already saved. I did not save it again." : "Hiyo ilishahifadhiwa. Sijaihifadhi tena."),
+    alreadySaved: () =>
+      onPhone
+        ? en ? "I already have that one. I did not add it again." : "Tayari ninayo hiyo. Sijaiongeza tena."
+        : (en ? "That was already saved. I did not save it again." : "Hiyo ilishahifadhiwa. Sijaihifadhi tena."),
     cancelled: () => (en ? "Cancelled. Nothing was changed." : "Imeghairiwa. Hakuna kilichobadilika."),
     keptMessage: () => (en ? "I did not send it. The message is still waiting." : "Sijatuma. Ujumbe bado unasubiri."),
 

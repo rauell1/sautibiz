@@ -98,3 +98,19 @@ it("does not trust a clock from before the copy was made", async () => {
 it("says that customer messages need the internet", async () => {
   expect((await (await phone()).ask({ text: "Read my messages" })).text).toContain("need the internet");
 });
+
+it.each([
+  ["en", ["sold 2 sugar", "add 10 bread", "I spent 200 on transport", "change the price of sugar to 170", "Mary took two packets of sugar on credit", "Mama Njeri has paid 200", "undo"], /\b(saved|recorded|updated)\b/i],
+  ["sw", ["nimeuza sukari 2", "ongeza mikate kumi", "nimetumia shilingi mia mbili kwa usafiri", "badilisha bei ya sukari iwe 170", "Mary amechukua pakiti mbili za sukari kwa deni", "Mama Njeri amelipa mia mbili", "tengua"], /imehifadhiwa|yamehifadhiwa|imesasishwa/i],
+] as const)("never says that something is saved before the server has it: %s", async (lang, sentences, saved) => {
+  shop = await openDemo(server, lang);
+  const offline = await phone();
+  for (const text of sentences) {
+    expect((await offline.ask({ text })).expectsAnswer, text).toBe(true);
+    const answer = await offline.ask({ text: lang === "en" ? "yes" : "ndiyo" });
+    expect(answer.kind, text).toBe("saved");
+    expect(answer.text, text).toContain(lang === "en" ? "Kept on this phone, waiting to be sent." : "Iko kwenye simu hii, inasubiri kutumwa.");
+    expect(answer.text, text).not.toMatch(saved);
+  }
+  expect(queue).toHaveLength(sentences.length);
+});

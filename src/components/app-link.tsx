@@ -22,7 +22,7 @@ export async function tellPhone(snapshot: Snapshot, products: Parameters<typeof 
 /** What the owner should check after working offline. */
 export function Notices({ t, shop, version }: { t: UiText; shop: string; version: number }) {
   const [notices, setNotices] = useState<Notice[]>([]);
-  useEffect(() => { noticesOf(shop).then(setNotices, () => {}); }, [shop, version]);
+  useEffect(() => { if (inApp()) noticesOf(shop).then(setNotices, () => {}); }, [shop, version]);
   if (!notices.length) return null;
   return (
     <section className="notice" role="status" aria-label={t.notices}>
@@ -79,7 +79,7 @@ export function AppLink({ t, shop, language, stamp }: { t: UiText; shop: string;
   useEffect(() => {
     if (!inApp()) return;
     tell({ type: "open", language, shop });
-    navigator.serviceWorker?.register("/sw.js").catch((error) => console.error("Offline use could not be set up:", error));
+    navigator.serviceWorker?.register("/app-worker.js", { scope: "/app" }).catch((error) => console.error("Offline use could not be set up:", error));
   }, [language, shop]);
 
   useEffect(() => {

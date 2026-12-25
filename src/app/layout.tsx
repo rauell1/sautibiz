@@ -4,6 +4,8 @@ import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-800.css";
 import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./globals.css";
+import { installScript } from "@/components/install-script";
+import { textSizeScript } from "@/components/text-size";
 import { currentBusiness } from "@/lib/session";
 import { defaultSettings } from "@/lib/types";
 import { SITE_URL } from "@/lib/site";
@@ -21,8 +23,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = (await currentBusiness())?.settings ?? defaultSettings;
   return (
-    <html lang={settings.language} data-theme={settings.theme} data-size={settings.textSize}>
+    <html lang={settings.language} data-theme={settings.theme} data-size={settings.textSize} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: `${textSizeScript};${installScript}` }} />
         <a className="skip" href="#main">{ui(settings.language).skip}</a>
         {children}
       </body>

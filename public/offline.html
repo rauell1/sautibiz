@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f6e63">
+<title>No internet / Hakuna intaneti | SautiBiz</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #07302b; color: #fff; font: 1.3rem/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; }
+  main { max-width: 32rem; padding: 2rem 1.25rem; }
+  h1, h2 { margin: 0 0 0.5rem; font-size: 2rem; line-height: 1.15; }
+  p { margin: 0 0 1.75rem; }
+  button { width: 100%; min-height: 4.5rem; padding: 0.75rem 1rem; border: 0; border-radius: 1rem; background: #ffc61a; color: #07302b; font: inherit; font-weight: 700; cursor: pointer; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>There is no internet</h1>
+  <p>Everything you saved is safe. SautiBiz opens again as soon as you are connected.</p>
+  <div lang="sw">
+    <h2>Hakuna intaneti</h2>
+    <p>Kila ulichohifadhi kiko salama. SautiBiz itafunguka tena mara tu utakapounganishwa.</p>
+  </div>
+  <button type="button">Try again <span lang="sw">/ Jaribu tena</span></button>
+</main>
+<script>
+  const open = () => (location.pathname.startsWith("/offline") ? location.replace("/app") : location.reload());
+  // A phone can say it is connected before anything gets through, so SautiBiz itself has to answer first.
+  const check = () => fetch("/sw.js", { method: "HEAD", cache: "no-store" }).then((reply) => reply.ok && open(), () => {});
+  document.querySelector("button").onclick = open;
+  addEventListener("online", check);
+  setInterval(check, 4000);
+</script>
+</body>
+</html>

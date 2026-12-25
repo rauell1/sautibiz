@@ -4,12 +4,13 @@ import windowArt from "@/art/window.webp";
 import { Art, Goods } from "@/components/art";
 import { SignedOut } from "@/components/app-link";
 import { Awning } from "@/components/awning";
-import { publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
+import { Install } from "@/components/install";
+import { insideApp, publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
 import { Trial } from "@/components/trial";
 import { Wave } from "@/components/wave";
 import type { Picture } from "@/lib/goods";
 import { currentBusiness } from "@/lib/session";
-import { front } from "@/lib/ui";
+import { front, ui } from "@/lib/ui";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = async (props: LangParam) => publicMetadata(await readLang(props), "/");
@@ -66,6 +67,7 @@ export default async function Home(props: LangParam) {
           {LOOKS.map((look, index) => <li key={look} data-look={look}>{t.looks[index]}<span aria-hidden="true" /></li>)}
         </ul>
       </section>
+      {!(await insideApp()) && <Install lang={lang} className="inner block"><h2 className="display">{ui(lang).installTitle}</h2></Install>}
     </PublicShell>
   );
 }

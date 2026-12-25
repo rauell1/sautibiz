@@ -5,6 +5,7 @@ import { createTrial, type TrialReply } from "@/lib/trial";
 import type { Lang } from "@/lib/types";
 import { front, ui } from "@/lib/ui";
 import { Icon } from "./icon";
+import { screenReaderOn } from "./phone";
 import { SpeakSurface, type SpeakState } from "./speak-button";
 import { canSpeak, listenOnce, speak, stopSpeaking, tone, whyNotHeard, type Listening } from "./voice";
 import { Wave } from "./wave";
@@ -39,14 +40,14 @@ export function Trial({ lang }: { lang: Lang }) {
     listening.current = null;
     reply.current ??= createTrial(lang);
     const answer = reply.current(said.slice(0, 300));
-    const aloud = byVoice && canSpeak(lang);
+    const aloud = byVoice && canSpeak(lang) && !screenReaderOn();
     setHearing("");
     setNotice("");
     setOpen(true);
     setTurn((last) => ({ id: (last?.id ?? 0) + 1, said, reply: answer, aloud }));
     const next = () => {
       setState("idle");
-      if (byVoice && answer.expectsAnswer) listen();
+      if (byVoice && answer.expectsAnswer && !screenReaderOn()) listen();
     };
     if (!aloud) {
       stopSpeaking();

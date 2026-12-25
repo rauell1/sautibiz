@@ -1,3 +1,5 @@
+import { Install } from "@/components/install";
+import { insideApp } from "@/components/public-shell";
 import { Talk } from "@/components/talk";
 import { Today } from "@/components/today";
 import { getDb } from "@/lib/db";
@@ -15,6 +17,11 @@ export default async function TalkPage() {
   const owed = totalOwed(await listCustomers(db, business.id));
   const waiting = await countWaiting(db, business.id);
   const week = await getWeekSales(db, business);
-  const today = <Today t={t} business={business} report={report} week={week} owed={owed} waiting={waiting} />;
+  const install = !business.isDemo && !(await insideApp());
+  const today = (
+    <Today t={t} business={business} report={report} week={week} owed={owed} waiting={waiting}>
+      {install && <Install lang={business.settings.language} rate={business.settings.rate}><h3>{t.installTitle}</h3></Install>}
+    </Today>
+  );
   return <Talk greeting={fill(t.greeting, { name: business.ownerName })} today={today} isNew={!report.stock.length} />;
 }

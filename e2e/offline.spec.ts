@@ -36,9 +36,10 @@ test.beforeAll(async () => {
 test.afterAll(stopServer);
 
 /** Stands in for the Android app: keeps what the page tells it, and lets a test speak. */
-async function fakePhone(page: Page) {
-  await page.addInitScript(() => {
+async function fakePhone(page: Page, screenReader = false) {
+  await page.addInitScript((screenReader) => {
     const w = window as any;
+    w.screenReader = screenReader;
     w.told = [];
     w.SautiBizPhone = {
       onmessage: null,
@@ -46,7 +47,7 @@ async function fakePhone(page: Page) {
         const m = JSON.parse(text);
         w.told.push(m);
         const answer = (reply: object) => setTimeout(() => w.SautiBizPhone.onmessage?.({ data: JSON.stringify(reply) }), 5);
-        if (m.type === "open") answer({ type: "app", version: "9.9.9", voices: { en: true, sw: false }, canAddButton: true, update: null });
+        if (m.type === "open") answer({ type: "app", version: "9.9.9", voices: { en: true, sw: false }, canAddButton: true, update: null, screenReader: w.screenReader });
         if (m.type === "speak") answer({ type: "spoken", id: m.id });
       },
     };
@@ -54,7 +55,7 @@ async function fakePhone(page: Page) {
       const { id } = w.told.findLast((m: any) => m.type === "listen");
       w.SautiBizPhone.onmessage({ data: JSON.stringify({ type: "heard", id, guesses }) });
     };
-  });
+  }, screenReader);
 }
 const told = (page: Page, type: string) => page.evaluate((t) => (window as any).told.filter((m: any) => m.type === t), type);
 const reply = (page: Page) => page.getByRole("region", { name: "Reply" });
@@ -62,10 +63,14 @@ const say = async (page: Page, text: string) => {
   await page.getByLabel("Or type it").fill(text);
   await page.keyboard.press("Enter");
 };
-const ready = (page: Page) => page.evaluate(async () => { await navigator.serviceWorker.ready; });
+/** Both workers are in place: the one every browser gets, and the one with the shop. Neither removed the other's copy. */
+const ready = (page: Page) => expect.poll(() => page.evaluate(async () => {
+  const active = (await navigator.serviceWorker.getRegistrations()).filter((r) => r.active).map((r) => new URL(r.scope).pathname).sort();
+  return [active, (await caches.keys()).map((name) => name.split("-")[0]).sort()];
+}), { timeout: 30_000 }).toEqual([["/", "/app"], ["offline", "shop"]]);
 
-async function openShop(page: Page) {
-  await fakePhone(page);
+async function openShop(page: Page, screenReader = false) {
+  await fakePhone(page, screenReader);
   await page.goto(`${SITE}/`);
   await page.getByRole("button", { name: "Try a practice shop" }).first().click();
   await page.waitForURL("**/app");
@@ -82,7 +87,7 @@ test("sells without internet, and sends it once when the internet is back", asyn
   await expect(reply(page)).toContainText("The total is KES 1,120. Shall I save it?", { timeout: 30_000 });
   await expect(page.getByText("No internet.")).toBeVisible();
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(reply(page)).toContainText("Your sale has been recorded.");
+  await expect(reply(page)).toContainText("Kept on this phone, waiting to be sent. You sold");
   await expect(page.getByText("Waiting to send: 1")).toBeVisible();
   await expect(page.getByText("KES 5,620").first()).toBeVisible();
   await expectAccessible(page);
@@ -126,7 +131,7 @@ test("a yes that was lost with the connection is saved once", async ({ page }) =
     await route.abort();
   });
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(reply(page)).toContainText("I will make sure this is saved, once");
+  await expect(reply(page)).toContainText("I cannot tell whether that was saved");
   await page.unroute("**/api/assistant");
   await expect.poll(async () => (await told(page, "queue")).at(-1)?.changes.length).toBe(0);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "History" }).click();
@@ -172,5 +177,30 @@ test("an ordinary browser keeps no copy", async ({ page }) => {
   await page.getByRole("button", { name: "Try a practice shop" }).first().click();
   await page.waitForURL("**/app");
   await expect(page.getByLabel("Or type it")).toBeVisible();
-  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  expect(await page.evaluate(async () => (await caches.keys()).filter((name) => !name.startsWith("offline-")))).toEqual([]);
+  expect(await page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
+});
+
+test("stays quiet while TalkBack reads, with and without internet", async ({ page }) => {
+  await openShop(page, true);
+  const checkQuiet = async (total: string) => {
+    await page.getByRole("button", { name: "Press and speak" }).click();
+    const listens = (await told(page, "listen")).length;
+    await page.evaluate(() => (window as any).hear("sold two sugar"));
+    await expect(reply(page)).toContainText(total);
+    // TalkBack reads the reply from here. The microphone waits for a press, or it would hear TalkBack.
+    await expect(reply(page).locator("[aria-live=polite]")).toContainText(total);
+    await page.waitForTimeout(500);
+    expect(await told(page, "speak")).toEqual([]);
+    expect((await told(page, "listen")).length).toBe(listens);
+    await page.getByRole("button", { name: "No", exact: true }).click();
+    await expect(reply(page)).toContainText("Cancelled");
+  };
+  await checkQuiet("KES 320");
+  await stopServer();
+  await page.reload();
+  await expect(page.getByText("No internet.")).toBeVisible({ timeout: 30_000 });
+  await checkQuiet("KES 320");
+  await startServer();
 });

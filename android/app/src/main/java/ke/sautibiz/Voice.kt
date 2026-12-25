@@ -1,20 +1,33 @@
 package ke.sautibiz
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.accessibility.AccessibilityManager
 import org.json.JSONObject
 import java.util.Locale
 
 /** The phone's own voices, which web pages inside an app cannot use by themselves. */
 class Voice(context: Context, private val send: (JSONObject) -> Unit, private val changed: () -> Unit) {
     private var ready = false
+    private val access = context.getSystemService(AccessibilityManager::class.java)
+    private val watcher = AccessibilityManager.TouchExplorationStateChangeListener { on ->
+        if (on) hush()
+        changed()
+    }
+
+    /** TalkBack and other screen readers explore by touch, or say that they speak. Switch Access does neither. */
+    fun screenReaderOn() = access.isTouchExplorationEnabled ||
+        access.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN).isNotEmpty()
+
     private val engine: TextToSpeech = TextToSpeech(context) { status ->
         ready = status == TextToSpeech.SUCCESS
         changed()
     }
 
     init {
+        access.addTouchExplorationStateChangeListener(watcher)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             private fun over(utterance: String?) {
                 // Only the last piece carries the number of the text.
@@ -40,7 +53,8 @@ class Voice(context: Context, private val send: (JSONObject) -> Unit, private va
     fun speak(id: Int, text: String, language: String, rate: Float) {
         val locale = if (ready) locale(language) else null
         val parts = pieces(text)
-        if (locale == null || parts.isEmpty()) {
+        // Two voices at once cannot be understood.
+        if (locale == null || parts.isEmpty() || screenReaderOn()) {
             send(JSONObject().put("type", "spoken").put("id", id))
             return
         }
@@ -54,5 +68,8 @@ class Voice(context: Context, private val send: (JSONObject) -> Unit, private va
 
     fun hush() { if (ready) engine.stop() }
 
-    fun close() = engine.shutdown()
+    fun close() {
+        access.removeTouchExplorationStateChangeListener(watcher)
+        engine.shutdown()
+    }
 }

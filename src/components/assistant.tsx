@@ -7,7 +7,7 @@ import type { AssistantReply, Settings } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
 import { savedShop, addToQueue } from "@/offline/store";
 import { carried, carryOver } from "./carry";
-import { inApp, onPhone } from "./phone";
+import { inApp, onPhone, screenReaderOn } from "./phone";
 import type { SpeakState } from "./speak-button";
 import { canSpeak, createRecognition, listenOnce, onVoices, speak, stopSpeaking, tone, whyNotHeard, type Listening } from "./voice";
 
@@ -30,6 +30,8 @@ interface Assistant {
   notice: string;
   /** True when replies are shown and announced, not spoken by the app. */
   silent: boolean;
+  /** True without internet, when changes only wait on this phone. */
+  onPhone: boolean;
   /** Whether the reply is showing on pages other than Talk. */
   open: boolean;
   field: RefObject<HTMLInputElement | null>;
@@ -73,6 +75,8 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
 
   const say = useCallback(
     (reply: AssistantReply, byVoice: boolean) => {
+      // TalkBack is about to read the reply. The app stays quiet, and does not listen to TalkBack either.
+      if (screenReaderOn()) return setState("idle");
       const next = () => {
         setState("idle");
         if (byVoice && (reply.expectsAnswer || handsFree)) listenRef.current();
@@ -106,8 +110,12 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
       try {
         if (backend) reply = await backend(input);
         else {
-          const response = await post().catch(post);
-          reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
+          // Without internet nothing leaves the phone, so the owner can be told for certain that nothing was saved.
+          if (!navigator.onLine && !inApp()) reply = problem(t.noInternet);
+          else {
+            const response = await post().catch(post);
+            reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
+          }
         }
       } catch (error) {
         if (backend) console.error("The shop on this phone failed:", error);
@@ -189,7 +197,8 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
     if (!createRecognition(language)) setNotice(t.noMic);
     const check = () => {
       const missing = settings.speak && !canSpeak(language);
-      setSilent(!settings.speak || missing);
+      setSilent(!settings.speak || missing || screenReaderOn());
+      if (screenReaderOn()) stopSpeaking();
       setNotice((now) => (missing ? now || t.noVoice : now === t.noVoice ? "" : now));
     };
     check();
@@ -222,7 +231,7 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
 
   const latest = turns[0]?.reply;
   const value: Assistant = {
-    t, state, turns, hearing, notice, silent, open, field, button, ask,
+    t, state, turns, hearing, notice, silent, onPhone: Boolean(backend), open, field, button, ask,
     answer: (text, actionId) => {
       answered.current = true;
       return ask(text, { actionId, byVoice: spoken.current });

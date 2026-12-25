@@ -1,6 +1,6 @@
 /*
  * Builds the shop that the Android app opens without internet, from the same
- * source as the website: public/offline and public/sw.js. Runs before every build.
+ * source as the website: public/offline and public/app-worker.js. Runs before every build.
  */
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
@@ -101,7 +101,7 @@ const files = (await readdir(out)).filter((f) => f !== "index.html").sort();
 await build({
   absWorkingDir: root,
   entryPoints: ["src/offline/worker.js"],
-  outfile: path.join(root, "public", "sw.js"),
+  outfile: path.join(root, "public", "app-worker.js"),
   bundle: true, minify: true, target: ["chrome95"],
   define: { FILES: JSON.stringify(files.map((f) => `/offline/${f}`)), VERSION: JSON.stringify(hash(files.join() + page)) },
 });

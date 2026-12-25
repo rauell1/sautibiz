@@ -33,7 +33,7 @@ Produces: `syncChanges(db, business, { sentAt, changes }) => { results: { id, st
 
 ### Task 2: Offline shop
 Files: `src/offline/*`, `scripts/build-offline.mjs`, `src/components/phone.ts`, `src/components/app-link.tsx`, `tests/offline.test.ts`, `e2e/offline.spec.ts`.
-Produces: `openOfflineShop(snapshot, queue)`, `public/sw.js`, `public/offline/*`.
+Produces: `openOfflineShop(snapshot, queue)`, `public/app-worker.js`, `public/offline/*`.
 - [ ] Failing tests: snapshot round trip gives the same answers; queue replays; browser test sells offline and syncs.
 - [ ] Implement, then run both suites.
 

@@ -23,7 +23,7 @@ __pycache__/
 
 # Made by scripts/build-offline.mjs
 public/offline/
-public/sw.js
+public/app-worker.js
 
 # Android
 android/.gradle/

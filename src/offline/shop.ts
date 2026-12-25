@@ -21,7 +21,7 @@ const withoutAsking = (question: string) => question.replace(/\s*[^.!?]*\?$/, ""
 
 /**
  * The shop on the phone: the server's own assistant with a database of its own, filled from the last copy
- * and from what is still waiting. `keep` must have stored a change before the owner hears that it is saved.
+ * and from what is still waiting. `keep` must have stored a change before the owner hears that it is kept.
  */
 export async function openOfflineShop(db: Database, saved: Saved, waiting: Change[], keep: (changes: Waiting[]) => Promise<unknown>): Promise<OfflineShop> {
   const { business } = saved.snapshot;
@@ -48,7 +48,7 @@ export async function openOfflineShop(db: Database, saved: Saved, waiting: Chang
   return {
     db, business,
     async ask(input) {
-      const reply = await respond(db, business, input);
+      const reply = await respond(db, business, input, true);
       const changes = await collect();
       if (changes.length) {
         await keep(changes);

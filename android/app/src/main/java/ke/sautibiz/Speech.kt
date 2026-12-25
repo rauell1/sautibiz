@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -46,11 +48,11 @@ class Speech(private val context: Context, private val send: (JSONObject) -> Uni
                 fail(speechError(error))
                 release(made)
             }
-            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onReadyForSpeech(params: Bundle?) = buzz(40)
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rms: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() = buzz(20)
             override fun onEvent(type: Int, params: Bundle?) = Unit
         })
         val request = request(language)
@@ -66,6 +68,12 @@ class Speech(private val context: Context, private val send: (JSONObject) -> Uni
     fun stop() { recognizer?.stopListening() }
 
     fun cancel() { recognizer?.let(::release) }
+
+    /** Felt when listening starts and stops. The page plays the tone. */
+    @Suppress("DEPRECATION")
+    private fun buzz(time: Long) {
+        context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(time, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
 
     private fun release(old: SpeechRecognizer) {
         if (recognizer === old) recognizer = null

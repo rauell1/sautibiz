@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setUpWeb() {
+        val canTellSize = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (canTellSize) WebViewCompat.addDocumentStartJavaScript(web, "window.SautiBizTextScale=${resources.configuration.fontScale}", setOf(BuildConfig.SITE))
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web.settings.apply {
             javaScriptEnabled = true
@@ -132,6 +134,8 @@ class MainActivity : ComponentActivity() {
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
+            // The page follows the phone's text size itself, so that its layout can change along.
+            if (canTellSize) textZoom = 100
             userAgentString += " SautiBizAndroid/${BuildConfig.VERSION_NAME}"
         }
         web.setBackgroundColor(Color.WHITE)
@@ -177,6 +181,7 @@ class MainActivity : ComponentActivity() {
             .put("type", "app")
             .put("version", BuildConfig.VERSION_NAME)
             .put("voices", voice.languages())
+            .put("screenReader", voice.screenReaderOn())
             .put("canAddButton", ListenButton.canAdd(this))
             // Without a word when Android lets the app do it by itself.
             .put("update", Updater.ready(this)?.version?.takeUnless { Updater.canBeSilent(this) } ?: JSONObject.NULL),

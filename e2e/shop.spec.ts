@@ -335,6 +335,58 @@ test("an owner gets back in with a recovery code, downloads the records and dele
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test("installs from the first page, or explains how", async ({ page }) => {
+  await fakeSpeech(page);
+  await page.goto("/?lang=sw");
+  const install = page.locator(".install");
+  await expect(install.getByRole("listitem")).toHaveCount(3);
+  await install.getByRole("button", { name: "Sikiliza hatua hizi" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).spoken.join(" "))).toContain("Fungua menyu ya Chrome");
+
+  // Chrome makes this offer only to real visitors, so the test makes it. The first one is turned down.
+  const offer = (outcome: string) => page.evaluate((o) => {
+    window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => ({ outcome: o }) }));
+  }, outcome);
+  const button = install.getByRole("button", { name: "Sakinisha SautiBiz" });
+  await offer("dismissed");
+  await button.click();
+  await expect(install.getByRole("listitem")).toHaveCount(3);
+  await offer("accepted");
+  await button.click();
+  await expect(install.getByRole("status")).toHaveText("SautiBiz inawekwa kwenye skrini yako ya mwanzo.");
+  await expect(button).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test("without internet it says that nothing was saved, and comes back by itself", async ({ page, context }) => {
+  await openPracticeShop(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((done) => navigator.serviceWorker.addEventListener("controllerchange", done));
+  });
+  await context.setOffline(true);
+  await expect(page.getByText("No internet. Nothing new can be saved")).toBeVisible();
+  await page.getByLabel("Or type it").fill("sold 3 sugar");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Reply" })).toContainText("There is no internet, so nothing was saved.");
+  // The picture was fetched while there was still internet.
+  await expect.poll(() => page.locator(".reply img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Stock", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("There is no internet");
+  await expect(page.getByRole("heading", { name: "Hakuna intaneti" })).toBeVisible();
+  await expectAccessible(page);
+  await context.setOffline(false);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stock");
+  await page.goto("/app/history");
+  await expect(page.getByText("Sugar, 3 packets")).toHaveCount(0);
+
+  // Even when the phone never says that it is connected again, the page keeps checking.
+  await page.goto("/offline.html");
+  await page.waitForURL("**/app");
+});
+
 test("private pages and the assistant need a signed-in owner", async ({ page, request }) => {
   await page.goto("/app/reports");
   await expect(page).toHaveURL(/\/login$/);
@@ -347,6 +399,8 @@ test("private pages and the assistant need a signed-in owner", async ({ page, re
 
 for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest contrast", "Largest"]] as const) {
   test(`every page meets WCAG 2.2 AA checks: ${theme}, ${size} text`, async ({ page }) => {
+    // Sixteen pages are checked in full, which takes a busy computer more than the usual half minute.
+    test.setTimeout(120_000);
     // A small phone, where long words and wide tables show first.
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
