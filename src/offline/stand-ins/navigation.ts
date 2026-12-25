@@ -26,3 +26,6 @@ export const onRefresh = (work: () => void) => {
 };
 const router = { refresh: () => { changed.dispatchEvent(new Event("refresh")); } };
 export const useRouter = () => router;
+
+/** Next.js throws to open another page. Nothing here does. */
+export const unstable_rethrow = (_error: unknown): void => {};

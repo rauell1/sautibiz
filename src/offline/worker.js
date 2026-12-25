@@ -12,6 +12,25 @@
 const CACHE = `shop-${VERSION}`;
 const PAGE = "/offline/index.html";
 const PATIENCE = 6_000;
+/** Until then the website is known not to answer, so nobody waits for it a second time. */
+let silentUntil = 0;
+
+/** Gives up when there is a connection but no answer. Otherwise a tap would do nothing at all. */
+async function inTime(request) {
+  if (Date.now() < silentUntil) throw new Error("not answering");
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      silentUntil = Date.now() + PATIENCE;
+      reject(new Error("too slow"));
+    }, PATIENCE);
+  });
+  try {
+    return await Promise.race([fetch(request), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -44,15 +63,17 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || event.request.method !== "GET") return;
   if (event.request.mode === "navigate" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) {
     event.respondWith((async () => {
-      const late = new Promise((_, reject) => { setTimeout(() => reject(new Error("too slow")), PATIENCE); });
       try {
-        const response = await Promise.race([fetch(event.request), late]);
+        const response = await inTime(event.request);
         // A gateway that cannot reach the site is as good as no internet.
         return response.status >= 502 && response.status <= 504 ? await fromCache(PAGE) : response;
       } catch {
         return fromCache(PAGE);
       }
     })());
+  } else if (event.request.headers.has("rsc") && !event.request.headers.has("next-router-prefetch") && url.pathname.startsWith("/app")) {
+    // A tap in the menu. When this fails, the page is opened the ordinary way, as above.
+    event.respondWith(inTime(event.request).catch(() => Response.error()));
   } else if (url.pathname.startsWith("/offline/")) {
     event.respondWith(caches.match(event.request).then((kept) => kept ?? fetch(event.request)));
   }

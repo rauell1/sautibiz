@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { rm } from "node:fs/promises";
+import { createServer, type Socket } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { expectAccessible, expectNoSidewaysScrolling } from "./helpers";
 
@@ -202,5 +203,39 @@ test("stays quiet while TalkBack reads, with and without internet", async ({ pag
   await page.reload();
   await expect(page.getByText("No internet.")).toBeVisible({ timeout: 30_000 });
   await checkQuiet("KES 320");
+  await startServer();
+});
+
+test("every tap does something when the internet is gone, or does not answer", async ({ page }) => {
+  await openShop(page);
+  await page.goto(`${SITE}/app/settings`);
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await stopServer();
+  // The page stays, with what was chosen, and says what it does not know.
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("I cannot tell whether that was saved")).toBeVisible();
+  await page.locator(".menu").getByRole("link", { name: "Stock" }).click();
+  await expect(page.getByText("No internet.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expectAccessible(page);
+
+  await startServer();
+  await page.goto(`${SITE}/app`);
+  await expect(page.getByRole("link", { name: "Reports" })).toBeVisible();
+  await stopServer();
+  // Takes the call, and never says anything: a phone with a signal but hardly any internet.
+  const open = new Set<Socket>();
+  const silent = createServer((socket) => { open.add(socket.on("error", () => {})); });
+  await new Promise<void>((resolve) => silent.listen(PORT, resolve));
+  await page.locator(".menu").getByRole("link", { name: "Stock" }).click();
+  await expect(page.getByText("The internet is slow.")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText("No internet.")).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
+  await new Promise((resolve) => {
+    silent.close(resolve);
+    for (const socket of open) socket.destroy();
+  });
   await startServer();
 });

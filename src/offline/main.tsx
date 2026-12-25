@@ -12,7 +12,7 @@ import { ConfirmButton } from "@/components/forms";
 import { GoodsList } from "@/components/goods-list";
 import { HistoryList } from "@/components/history-list";
 import { Logo } from "@/components/logo";
-import { Nav } from "@/components/nav";
+import { Nav, NavLink } from "@/components/nav";
 import { tell } from "@/components/phone";
 import { AskButton, Dock, Talk } from "@/components/talk";
 import { Today } from "@/components/today";
@@ -194,6 +194,7 @@ function App({ shop, savedAt, first }: { shop: OfflineShop; savedAt: number; fir
                 { href: "/app/history", text: t.history, icon: "history" },
               ]}
             />
+            <div className="top-links"><NavLink href="/app/settings" text={t.settings} icon="settings" /></div>
           </div>
           <Awning />
           <div className="notice" role="status">
@@ -207,8 +208,13 @@ function App({ shop, savedAt, first }: { shop: OfflineShop; savedAt: number; fir
         </header>
         <Dock />
         <main id="main" tabIndex={-1} className="wrap">
-          {elsewhere && <p className="note">{t.offlineMissing}</p>}
-          {page?.[1] ?? <Talk greeting={fill(t.greeting, { name: business.ownerName })} today={today} isNew={!view.report.stock.length} />}
+          {elsewhere ? (
+            <div className="stack">
+              <h1>{path === "/app/settings" ? t.settings : path === "/app/reports" ? t.reports : path === "/app/messages" ? t.messages : t.noInternetTitle}</h1>
+              <p className="note">{t.offlineMissing}</p>
+              <button type="button" className="primary" onClick={() => window.location.reload()}>{t.tryAgain}</button>
+            </div>
+          ) : page?.[1] ?? <Talk greeting={fill(t.greeting, { name: business.ownerName })} today={today} isNew={!view.report.stock.length} />}
         </main>
       </div>
     </AssistantProvider>

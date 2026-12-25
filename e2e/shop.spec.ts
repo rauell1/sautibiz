@@ -387,6 +387,20 @@ test("without internet it says that nothing was saved, and comes back by itself"
   await page.waitForURL("**/app");
 });
 
+test("the way out of the practice shop is on every page", async ({ page }) => {
+  await openPracticeShop(page);
+  for (const path of ["/stock", ""]) {
+    await page.goto(`/app${path}`);
+    await expect(page.getByText("Practice shop, not yours.")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeInViewport();
+  }
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.waitForURL("**/");
+  await expect(page.getByRole("link", { name: "Create your shop" }).first()).toBeVisible();
+  await page.goto("/app");
+  await expect(page).not.toHaveURL(/app$/);
+});
+
 test("private pages and the assistant need a signed-in owner", async ({ page, request }) => {
   await page.goto("/app/reports");
   await expect(page).toHaveURL(/\/login$/);

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { signOutAction } from "../../actions";
+import { LeaveForm } from "@/components/leave-form";
 import { AppSettings } from "@/components/app-link";
 import { AccountSettings } from "@/components/account-settings";
 import { Install } from "@/components/install";
@@ -40,7 +40,7 @@ export default async function SettingsPage() {
         </ul>
       </section>
       {!isDemo && <AccountSettings t={t} hasRecovery={hasRecovery} />}
-      <form action={signOutAction} className="end"><button>{t.signOut}</button></form>
+      <div className="end"><LeaveForm text={t.signOut} /></div>
     </div>
   );
 }

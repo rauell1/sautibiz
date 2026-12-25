@@ -301,6 +301,11 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
 .notice { color: var(--ink); background: var(--mist); }
 .notice p { width: min(68rem, 100%); max-width: none; margin: 0 auto; padding: 0.4rem 1rem; font-size: 0.95rem; }
 .notice a { display: inline-block; padding-block: 0.2rem; }
+.practice .row { box-sizing: border-box; max-width: 68rem; margin: 0 auto; padding: 0 1rem 0.6rem; gap: 0.5rem; }
+.practice .leave p:empty { display: none; }
+.practice :is(.button, button) { display: inline-flex; align-items: center; min-height: 3rem; padding: 0.3rem 0.9rem; font-size: 0.95rem; }
+.menu a:active, .top-links a:active { outline: 0.2rem solid currentColor; outline-offset: -0.2rem; }
+.slow { position: fixed; inset: 0.75rem 0.75rem auto; z-index: 20; margin: 0 auto; padding: 0.9rem 1.1rem; max-width: 34rem; color: var(--ink); background: var(--ground); border: 0.2rem solid var(--action); border-radius: var(--radius); font-weight: 700; }
 .bar:has(.notice) .awning { margin-bottom: 0; }
 /* The mist behind the scallops continues from the notice below them. */
 .bar .awning { background-color: var(--ground); }
