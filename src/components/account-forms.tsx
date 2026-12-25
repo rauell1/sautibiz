@@ -1,6 +1,6 @@
 "use client";
 
-import { logInAction, signUpAction } from "@/app/actions";
+import { logInAction, resetAction, signUpAction } from "@/app/actions";
 import type { Lang } from "@/lib/types";
 import { front } from "@/lib/ui";
 import { ActionForm, Field, Submit } from "./forms";
@@ -15,6 +15,23 @@ export function LogInForm({ lang }: { lang: Lang }) {
           <Field name="login" label={t.login} autoComplete="username" state={state} />
           <Field name="password" label={t.password} type="password" autoComplete="current-password" state={state} />
           <Submit pending={pending}>{t.signIn}</Submit>
+        </>
+      )}
+    </ActionForm>
+  );
+}
+
+export function ResetForm({ lang }: { lang: Lang }) {
+  const t = front(lang);
+  return (
+    <ActionForm action={resetAction}>
+      {(state, pending) => (
+        <>
+          <input type="hidden" name="language" value={lang} />
+          <Field name="login" label={t.login} autoComplete="username" state={state} />
+          <Field name="code" label={t.code} hint={t.codeHint} inputMode="numeric" autoComplete="off" state={state} />
+          <Field name="password" label={t.newPassword} hint={t.passwordHint} type="password" autoComplete="new-password" state={state} />
+          <Submit pending={pending}>{t.resetButton}</Submit>
         </>
       )}
     </ActionForm>

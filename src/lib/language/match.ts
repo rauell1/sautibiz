@@ -67,6 +67,18 @@ export function matchProduct<P extends { name: string; aliases: string[] }>(spok
   return { products: found, sure: best >= SURE };
 }
 
+/** Finds the customers a spoken name may mean. "Mary Atieno" is somebody else when the book only has "Mary". */
+export function matchCustomer<C extends { name: string }>(spoken: string, customers: C[]): C[] {
+  const said = nameWords(spoken);
+  const scored = customers.map((customer) => {
+    const name = nameWords(customer.name);
+    const points = score(said, name);
+    return { customer, points: points === 1 && said.length !== name.length ? 0 : points };
+  }).filter(({ points }) => points > 0 && points !== 2);
+  const best = Math.max(...scored.map(({ points }) => points));
+  return scored.filter(({ points }) => points === best).map(({ customer }) => customer);
+}
+
 /** Finds every product mentioned anywhere in a longer message. */
 export function productsMentioned<P extends { name: string; aliases: string[] }>(text: string, products: P[]): P[] {
   const said = new Set(nameWords(text));

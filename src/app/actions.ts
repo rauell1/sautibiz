@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { logIn, normalizeLogin, openDemo, saveSettings, signUp } from "@/lib/accounts";
+import {
+  changePassword, checkPassword, deleteShop, logIn, makeRecoveryCode, normalizeLogin, openDemo, resetPassword, saveSettings, signUp,
+} from "@/lib/accounts";
 import { getDb } from "@/lib/db";
+import { customerNamed, forgetCustomer, recordDebt, recordPayment } from "@/lib/debts";
 import { UNITS } from "@/lib/language/units";
 import { dismissMessage, receiveMessage, sendReply } from "@/lib/messages";
 import { requireBusiness, signIn, signOut } from "@/lib/session";
@@ -19,9 +22,10 @@ export interface FormState {
   values?: Record<string, string>;
 }
 
+const SECRETS = ["password", "current", "next", "code"];
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const typed = (form: FormData) =>
-  Object.fromEntries([...form].filter(([key, value]) => key !== "password" && !key.startsWith("$") && typeof value === "string")) as Record<string, string>;
+  Object.fromEntries([...form].filter(([key, value]) => !SECRETS.includes(key) && !key.startsWith("$") && typeof value === "string")) as Record<string, string>;
 
 export async function demoAction(form: FormData): Promise<void> {
   const business = await openDemo(await getDb(), form.get("language") === "sw" ? "sw" : "en");
@@ -37,7 +41,7 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
   if (!shop || shop.length > 80) errors.shop = t.shopError;
   if (!owner || owner.length > 80) errors.owner = t.ownerError;
   if (!validLogin(login)) errors.login = t.loginError;
-  if (password.length < 8 || password.length > 200) errors.password = t.passwordError;
+  if (!validPassword(password)) errors.password = t.passwordError;
   if (Object.keys(errors).length) return { errors, values: typed(form) };
   const business = await signUp(await getDb(), {
     shop, owner, login, password,
@@ -50,6 +54,8 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
   redirect("/app");
 }
 
+const validPassword = (password: string) => password.length >= 8 && password.length <= 200;
+
 function validLogin(login: string): boolean {
   return login.includes("@") ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login) && login.length <= 200 : /^\d{9,15}$/.test(normalizeLogin(login));
 }
@@ -61,6 +67,47 @@ export async function logInAction(_: FormState, form: FormData): Promise<FormSta
   if (result === "wrong") return { message: t.wrong, values: typed(form) };
   await signIn(result.id);
   redirect("/app");
+}
+
+export async function resetAction(_: FormState, form: FormData): Promise<FormState> {
+  const t = front(form.get("language") === "sw" ? "sw" : "en");
+  const password = text(form, "password");
+  if (!validPassword(password)) return { errors: { password: t.passwordError }, values: typed(form) };
+  const result = await resetPassword(await getDb(), text(form, "login"), text(form, "code").slice(0, 200), password);
+  if (result === "paused") return { message: t.paused, values: typed(form) };
+  if (result === "wrong") return { message: t.wrongCode, values: typed(form) };
+  await signIn(result.id);
+  redirect("/app");
+}
+
+export async function recoveryAction(_: FormState, form: FormData): Promise<FormState> {
+  const business = await requireBusiness();
+  const t = ui(business.settings.language);
+  const db = await getDb();
+  if (!(await checkPassword(db, business.id, text(form, "password")))) return { errors: { password: t.wrongPassword } };
+  const code = await makeRecoveryCode(db, business.id);
+  revalidatePath("/app", "layout");
+  return { ok: true, message: fill(t.recoveryReady, { code }) };
+}
+
+export async function passwordAction(_: FormState, form: FormData): Promise<FormState> {
+  const business = await requireBusiness();
+  const t = ui(business.settings.language);
+  const next = text(form, "next");
+  if (!validPassword(next)) return { errors: { next: front(business.settings.language).passwordError } };
+  if (!(await changePassword(await getDb(), business.id, text(form, "current"), next))) return { errors: { current: t.wrongPassword } };
+  // Every device was signed out, so this one is signed in again.
+  await signIn(business.id);
+  return { ok: true, message: t.passwordChanged };
+}
+
+export async function deleteShopAction(_: FormState, form: FormData): Promise<FormState> {
+  const { id, settings } = await requireBusiness();
+  if (!(await deleteShop(await getDb(), id, text(form, "password")))) {
+    return { errors: { password: ui(settings.language).wrongPassword } };
+  }
+  await signOut();
+  redirect(settings.language === "sw" ? "/?lang=sw" : "/");
 }
 
 export async function signOutAction(): Promise<void> {
@@ -118,6 +165,55 @@ export async function removeProductAction(form: FormData): Promise<void> {
   revalidatePath("/app", "layout");
 }
 
+/** An amount of money that was typed, in cents, or null when it is not a usable amount. */
+function readAmount(form: FormData): number | null {
+  const amount = Number(text(form, "amount").replace(/,/g, "") || NaN);
+  const cents = Math.round(amount * 100);
+  return cents >= 1 && amount <= 100_000_000 ? cents : null;
+}
+
+export async function debtAction(_: FormState, form: FormData): Promise<FormState> {
+  const business = await requireBusiness();
+  const t = ui(business.settings.language);
+  const errors: Record<string, string> = {};
+  const customer = text(form, "customer").replace(/\s+/g, " ");
+  const amount = readAmount(form);
+  if (!customer || customer.length > 80) errors.customer = fill(t.required, { field: t.customer.toLowerCase() });
+  if (amount === null) errors.amount = fill(t.badNumber, { field: t.amount.toLowerCase() });
+  if (Object.keys(errors).length) return { errors, values: typed(form) };
+  await (await getDb()).transaction(async (tx) =>
+    recordDebt(tx, business.id, await customerNamed(tx, business.id, customer), amount!, text(form, "note").slice(0, 200)));
+  revalidatePath("/app", "layout");
+  return { ok: true, message: `${customer}: ${t.saved}` };
+}
+
+export async function paymentAction(_: FormState, form: FormData): Promise<FormState> {
+  const business = await requireBusiness();
+  const t = ui(business.settings.language);
+  const amount = readAmount(form);
+  if (amount === null) return { errors: { amount: fill(t.badNumber, { field: t.amountPaid.toLowerCase() }) }, values: typed(form) };
+  try {
+    await (await getDb()).transaction((tx) => recordPayment(tx, business.id, text(form, "id"), amount));
+  } catch (error) {
+    if (error instanceof ShopError && error.code === "paid_too_much") return { errors: { amount: t.paidTooMuch }, values: typed(form) };
+    console.error("Saving a payment failed:", error);
+    return { message: t.failed, values: typed(form) };
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true, message: t.saved };
+}
+
+export async function forgetCustomerAction(form: FormData): Promise<void> {
+  const business = await requireBusiness();
+  try {
+    await (await getDb()).transaction((tx) => forgetCustomer(tx, business.id, text(form, "id")));
+  } catch (error) {
+    // Somebody took goods on credit in the meantime. The page then shows the debt.
+    if (!(error instanceof ShopError)) throw error;
+  }
+  revalidatePath("/app", "layout");
+}
+
 export async function undoAction(_: FormState, form: FormData): Promise<FormState> {
   const business = await requireBusiness();
   const t = ui(business.settings.language);
@@ -125,7 +221,8 @@ export async function undoAction(_: FormState, form: FormData): Promise<FormStat
     await (await getDb()).transaction((tx) => voidTransaction(tx, business.id, text(form, "id")));
   } catch (error) {
     if (!(error instanceof ShopError)) console.error("Undo failed:", error);
-    return { message: error instanceof ShopError && error.code === "not_enough_stock" ? t.cannotUndo : t.failed };
+    const code = error instanceof ShopError ? error.code : "";
+    return { message: code === "not_enough_stock" ? t.cannotUndo : code === "already_paid" ? t.alreadyPaid : t.failed };
   }
   revalidatePath("/app", "layout");
   return { ok: true, message: t.undone };

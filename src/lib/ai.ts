@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { cloudflareRequest } from "./cloudflare";
 import type { Queryable } from "./db";
+import { readDebt } from "./language/debts";
 import { parseCommand } from "./language/parse";
 import { UNITS } from "./language/units";
 import type { Business, Command, Product } from "./types";
@@ -110,9 +111,11 @@ const shopList = (products: Product[]) =>
 export const Heard = z.object({
   intent: z.enum([
     "record_sale", "add_stock", "set_stock", "record_expense", "set_price", "add_product", "undo", "check_stock",
-    "check_price", "low_stock", "sales_summary", "best_sellers", "report", "read_messages", "help", "past_date", "unknown",
+    "check_price", "low_stock", "sales_summary", "best_sellers", "report", "record_debt", "record_payment", "check_debt", "list_debts", "read_messages", "help", "past_date", "unknown",
   ]),
   items: z.array(z.object({ product: z.string(), quantity: z.number().nullable(), line_total: z.number().nullable() })),
+  customer: z.string().nullable(),
+  on_credit: z.boolean().nullable(),
   product: z.string().nullable(),
   unit: z.string().nullable(),
   quantity: z.number().nullable(),
@@ -135,8 +138,18 @@ export function toCommand(h: z.infer<typeof Heard>): Command {
   const product = h.product?.trim() || items[0]?.product || "";
   const quantity = h.quantity ?? items[0]?.quantity ?? null;
   const period = h.period ?? "today";
+  const customer = h.customer?.trim().slice(0, 80) || "";
   switch (h.intent) {
     case "record_sale":
+      // Goods taken on credit without a name cannot be written in the debt book.
+      if (h.on_credit && !customer) return unknown;
+      return items.length ? { intent: "record_sale", items, ...(h.on_credit && { customer }) } : unknown;
+    case "record_debt":
+      return customer && h.amount !== null ? { intent: "record_debt", customer, amountCents: cents(h.amount) } : unknown;
+    case "record_payment":
+      return customer ? { intent: "record_payment", customer, amountCents: h.amount === null ? null : cents(h.amount) } : unknown;
+    case "check_debt":
+      return customer ? { intent: "check_debt", customer } : unknown;
     case "add_stock":
       return items.length ? { intent: h.intent, items } : unknown;
     case "set_stock":
@@ -176,12 +189,17 @@ Commands:
 - check_stock, check_price: a question about one product. Fill product.
 - low_stock: what is running out, or what the owner needs to buy for the shop.
 - sales_summary: questions about sales, expenses or profit. best_sellers: what sells most. report: the full business report. Fill period for these three.
+- record_debt: a customer owes the shop money, with no goods named. Fill customer and amount.
+- record_payment: a customer paid back a debt. Fill customer, and amount only if one was said.
+- check_debt: what one customer owes. Fill customer. list_debts: who owes the shop money.
 - read_messages: hear customer messages. help: what the app can do.
 - past_date: the owner reports a sale, purchase or expense that happened before today. A question about an earlier day is not past_date.
 - unknown: anything else, or when you are not confident what they want.
 
 Rules:
 - When a spoken product clearly means one product in the shop list, use the name exactly as listed. When it could mean several, or is not in the list, keep the owner's own words.
+- Goods a customer took without paying are record_sale with on_credit true and customer filled. In any other sale, on_credit is false.
+- Money the owner owes to somebody else is unknown.
 - Never guess a number. Use null for a quantity or amount the owner did not say. "A" or "an" means 1.
 - A sentence that says something did not happen is unknown.
 - unit is one of: ${Object.keys(UNITS).join(", ")}.
@@ -189,10 +207,13 @@ Rules:
 
 const QUESTIONS = new Set<Command["intent"]>([
   "check_stock", "check_price", "low_stock", "sales_summary", "best_sellers", "report", "help",
+  "check_debt", "list_debts",
 ]);
 
 /** Understands what the owner said, with AI when available and the built-in parser otherwise. */
 export async function interpret(db: Queryable, business: Business, text: string, products: Product[]): Promise<Command> {
+  const debt = readDebt(text);
+  if (debt) return debt;
   const ask = await nextAsk(db, business);
   if (ask) {
     try {

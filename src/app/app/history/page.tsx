@@ -41,14 +41,16 @@ export default async function HistoryPage() {
                 e.items.map((i) => `${i.name}, ${e.kind === "adjustment" && i.delta < 0 ? "-" : ""}${amountOf(Math.abs(i.delta), i.unit, language)}`),
                 language,
               );
+              const kind = e.onCredit ? t.creditSale : t.kinds[e.kind];
+              const what = [e.customer, items || e.note].filter(Boolean).join(": ");
               return (
                 <li key={e.id} data-undone={e.voided || undefined}>
                   <div>
-                    <h3>{t.kinds[e.kind]}{e.totalCents > 0 && ` ${money(e.totalCents, business.currency)}`}</h3>
-                    <p>{items || e.note}</p>
+                    <h3>{kind}{e.totalCents > 0 && ` ${money(e.totalCents, business.currency)}`}</h3>
+                    {what && <p>{what}</p>}
                     <p className="quiet"><time dateTime={e.createdAt}>{time(e.createdAt)}</time></p>
                   </div>
-                  {e.voided ? <p className="tag calm">{t.undone}</p> : <UndoForm id={e.id} t={t} about={`${t.kinds[e.kind]}, ${items || e.note}`} />}
+                  {e.voided ? <p className="tag calm">{t.undone}</p> : <UndoForm id={e.id} t={t} about={`${kind}, ${what}`} />}
                 </li>
               );
             })}

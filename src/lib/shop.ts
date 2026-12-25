@@ -1,11 +1,12 @@
 import type { Database, Queryable, Row } from "./db";
+import { lockOwed } from "./debts";
 import type { Period, Product } from "./types";
 
 /** Every query here takes the business id, so one shop can never reach another shop's records. */
 
 export class ShopError extends Error {
   constructor(
-    public code: "not_enough_stock" | "name_taken" | "not_found" | "already_settled",
+    public code: "not_enough_stock" | "name_taken" | "not_found" | "already_settled" | "paid_too_much" | "already_paid",
     public product?: Product,
   ) {
     super(code);
@@ -93,11 +94,11 @@ async function lockProduct(tx: Queryable, businessId: string, id: string): Promi
 async function addTransaction(
   tx: Queryable,
   businessId: string,
-  t: { kind: "sale" | "expense" | "restock" | "adjustment"; totalCents?: number; note?: string; actionId?: string },
+  t: { kind: "sale" | "expense" | "restock" | "adjustment"; totalCents?: number; note?: string; actionId?: string; customerId?: string },
 ): Promise<string> {
   const rows = await tx.query<{ id: string }>(
-    "insert into transactions (business_id, action_id, kind, note, total_cents) values ($1, $2, $3, $4, $5) returning id",
-    [businessId, t.actionId ?? null, t.kind, t.note ?? "", t.totalCents ?? 0],
+    "insert into transactions (business_id, action_id, kind, note, total_cents, customer_id, on_credit) values ($1, $2, $3, $4, $5, $6, $6::uuid is not null) returning id",
+    [businessId, t.actionId ?? null, t.kind, t.note ?? "", t.totalCents ?? 0, t.customerId ?? null],
   );
   return rows[0]!.id;
 }
@@ -124,10 +125,10 @@ export interface Line {
   totalCents: number;
 }
 
-/** Records a sale and takes the goods out of stock. Must run inside a transaction. */
-export async function recordSale(tx: Queryable, businessId: string, lines: Line[], actionId?: string): Promise<void> {
+/** Records a sale and takes the goods out of stock. With a customer, it is on credit. Must run inside a transaction. */
+export async function recordSale(tx: Queryable, businessId: string, lines: Line[], actionId?: string, customerId?: string): Promise<void> {
   const totalCents = lines.reduce((sum, line) => sum + line.totalCents, 0);
-  const id = await addTransaction(tx, businessId, { kind: "sale", totalCents, actionId });
+  const id = await addTransaction(tx, businessId, { kind: "sale", totalCents, actionId, customerId });
   // Locking in a fixed order stops two sales of the same goods from blocking each other for good.
   for (const line of [...lines].sort((a, b) => a.productId.localeCompare(b.productId))) {
     const product = await lockProduct(tx, businessId, line.productId);
@@ -161,8 +162,11 @@ export async function recordExpense(tx: Queryable, businessId: string, amountCen
 
 export interface HistoryEntry {
   id: string;
-  kind: "sale" | "expense" | "restock" | "adjustment";
+  kind: "sale" | "expense" | "restock" | "adjustment" | "debt" | "payment";
   note: string;
+  /** Whose debt it changed. */
+  customer: string | null;
+  onCredit: boolean;
   totalCents: number;
   createdAt: string;
   voided: boolean;
@@ -175,10 +179,10 @@ export async function listHistory(
   { limit = 50, onlyActive = false, id = null as string | null } = {},
 ): Promise<HistoryEntry[]> {
   const rows = await db.query(
-    `select t.*, coalesce((
+    `select t.*, c.name as customer, coalesce((
        select json_agg(json_build_object('name', i.product_name, 'unit', i.unit, 'delta', i.stock_delta) order by i.product_name)
        from transaction_items i where i.transaction_id = t.id), '[]'::json) as items
-     from transactions t
+     from transactions t left join customers c on c.id = t.customer_id
      where t.business_id = $1 and ($3::uuid is null or t.id = $3::uuid) and (not $4::boolean or t.voided_at is null)
      order by t.created_at desc limit $2`,
     [businessId, limit, id, onlyActive],
@@ -187,6 +191,8 @@ export async function listHistory(
     id: r.id as string,
     kind: r.kind as HistoryEntry["kind"],
     note: r.note as string,
+    customer: r.customer as string | null,
+    onCredit: r.on_credit as boolean,
     totalCents: Number(r.total_cents),
     createdAt: new Date(r.created_at as string).toISOString(),
     voided: r.voided_at !== null,
@@ -197,10 +203,13 @@ export async function listHistory(
 /** Reverses an entry and puts the stock back. The entry stays in the history, marked as undone. */
 export async function voidTransaction(tx: Queryable, businessId: string, id: string): Promise<void> {
   const rows = await tx.query(
-    "update transactions set voided_at = now() where business_id = $1 and id = $2 and voided_at is null returning id",
+    "update transactions set voided_at = now() where business_id = $1 and id = $2 and voided_at is null returning id, customer_id",
     [businessId, id],
   );
   if (!rows.length) throw new ShopError("already_settled");
+  const customerId = rows[0]!.customer_id as string | null;
+  // Without this, undoing goods that are already paid for would leave a debt below zero.
+  if (customerId && (await lockOwed(tx, businessId, customerId)) < 0) throw new ShopError("already_paid");
   const items = await tx.query("select * from transaction_items where transaction_id = $1 order by product_id", [id]);
   for (const item of items) {
     const delta = Number(item.stock_delta);

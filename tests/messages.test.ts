@@ -88,7 +88,7 @@ describe("accounts", () => {
 });
 
 describe("commands from Claude", () => {
-  const heard = (h: object) => toCommand(Heard.parse({ intent: "unknown", items: [], product: null, unit: null, quantity: null, amount: null, note: null, period: null, ...h }));
+  const heard = (h: object) => toCommand(Heard.parse({ intent: "unknown", items: [], product: null, unit: null, quantity: null, amount: null, note: null, period: null, customer: null, on_credit: null, ...h }));
   it("converts a sale", () =>
     expect(heard({ intent: "record_sale", items: [{ product: "Sugar", quantity: 2, line_total: 300 }] })).toEqual({
       intent: "record_sale", items: [{ product: "Sugar", quantity: 2, totalCents: 30000 }] }));

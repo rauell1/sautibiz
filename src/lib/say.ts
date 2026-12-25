@@ -1,5 +1,6 @@
 import type { Goods, SetupStep } from "./language/setup";
 import { amountOf, amountOfProduct, howMany, unitName } from "./language/units";
+import type { Customer } from "./debts";
 import type { HistoryEntry, Report } from "./shop";
 import type { Lang, Period, Product } from "./types";
 
@@ -44,10 +45,21 @@ export function speaker(lang: Lang, currency: string) {
     const names = list(products.map((p) => `${p.name}, ${amountOf(p.stock, p.unit, lang)}`), lang);
     return en ? ` Running low: ${names} left.` : ` Zinakaribia kuisha: ${names}.`;
   };
+  /** What the debt will come to, or that the name is new, so a misheard name is noticed. */
+  const willOwe = (who: string, owed: number | null, more: number) =>
+    owed === null
+      ? en ? ` ${who} is a new name in your debt book.` : ` ${who} ni jina jipya kwenye daftari lako la madeni.`
+      : owed ? (en ? ` ${who} will then owe you ${m(owed + more)}.` : ` ${who} atadaiwa jumla ya ${m(owed + more)}.`) : "";
   const when = (period: Period) => PERIODS[lang][period];
 
   const entry = (e: HistoryEntry) => {
     const items = list(e.items.map((i) => of(i, Math.abs(i.delta))), lang);
+    const who = e.customer ?? (en ? "a customer" : "mteja");
+    if (e.kind === "debt") return en ? `the debt of ${m(e.totalCents)} for ${who}` : `deni la ${m(e.totalCents)} la ${who}`;
+    if (e.kind === "payment") return en ? `the payment of ${m(e.totalCents)} from ${who}` : `malipo ya ${m(e.totalCents)} kutoka kwa ${who}`;
+    if (e.kind === "sale" && e.onCredit) {
+      return en ? `the sale of ${items} to ${who} on credit, ${m(e.totalCents)}` : `mauzo ya ${items} kwa ${who} kwa deni, ${m(e.totalCents)}`;
+    }
     if (e.kind === "sale") return en ? `the sale of ${items}, ${m(e.totalCents)}` : `mauzo ya ${items}, ${m(e.totalCents)}`;
     if (e.kind === "restock") return en ? `the stock you added, ${items}` : `bidhaa ulizoongeza, ${items}`;
     if (e.kind === "adjustment") return en ? `the stock correction for ${e.items[0]?.name}` : `marekebisho ya hisa ya ${e.items[0]?.name}`;
@@ -62,6 +74,17 @@ export function speaker(lang: Lang, currency: string) {
       en
         ? `You sold ${goods(lines)}. The total is ${m(total)}. Shall I save it?`
         : `Umeuza ${goods(lines)}. Jumla ni ${m(total)}. Nihifadhi?`,
+    askCredit: (lines: SaleLine[], total: number, who: string, owed: number | null) =>
+      (en
+        ? `${who} takes ${goods(lines)} on credit. The total is ${m(total)}.`
+        : `${who} anachukua ${goods(lines)} kwa deni. Jumla ni ${m(total)}.`) + willOwe(who, owed, total) + (en ? " Shall I save it?" : " Nihifadhi?"),
+    askDebt: (who: string, amount: number, owed: number | null) =>
+      (en ? `Write down that ${who} owes you ${m(amount)}.` : `Niandike kwamba ${who} anadaiwa ${m(amount)}.`) +
+      willOwe(who, owed, amount) + (en ? " Shall I save it?" : " Nihifadhi?"),
+    askPayment: (who: string, amount: number, left: number) =>
+      en
+        ? `${who} paid ${m(amount)}. ${left ? `That leaves a debt of ${m(left)}.` : "That clears the whole debt."} Shall I save it?`
+        : `${who} amelipa ${m(amount)}. ${left ? `Deni litakalobaki ni ${m(left)}.` : "Deni lote litakuwa limelipwa."} Nihifadhi?`,
     askStock: (lines: { product: Product; quantity: number }[]) =>
       en ? `Add ${goods(lines)} to your stock. Shall I save it?` : `Niongeze ${goods(lines)} kwenye hisa yako. Nihifadhi?`,
     askSetStock: (p: Product, quantity: number) =>
@@ -87,6 +110,8 @@ export function speaker(lang: Lang, currency: string) {
         : `${waiting === 1 ? "Una ujumbe 1 unaosubiri." : `Una jumbe ${waiting} zinazosubiri.`} ${customer} ameandika: "${body}" Jibu ninalopendekeza ni: "${draft}" Nitume?`,
     askWhich: (heard: string, names: string[]) =>
       en ? `Which ${heard} do you mean: ${either(names, lang)}?` : `Unamaanisha ${heard} ipi: ${either(names, lang)}?`,
+    askWhichCustomer: (heard: string, names: string[]) =>
+      en ? `Which ${heard} do you mean: ${either(names, lang)}?` : `Unamaanisha ${heard} yupi: ${either(names, lang)}?`,
     askQuantity: (p: Product) =>
       `${howMany(p.unit, p.name, lang)}?`,
 
@@ -126,6 +151,16 @@ export function speaker(lang: Lang, currency: string) {
       (en
         ? `Your sale has been recorded. You sold ${goods(lines)} for ${m(total)}.`
         : `Mauzo yamehifadhiwa. Umeuza ${goods(lines)} kwa ${m(total)}.`) + lowNote(low),
+    savedCredit: (lines: SaleLine[], who: string, owed: number, low: Product[]) =>
+      (en
+        ? `Your sale has been recorded. ${who} took ${goods(lines)} on credit, and now owes you ${m(owed)}.`
+        : `Mauzo yamehifadhiwa. ${who} amechukua ${goods(lines)} kwa deni, na sasa anadaiwa ${m(owed)}.`) + lowNote(low),
+    savedDebt: (who: string, owed: number) =>
+      en ? `Saved. ${who} now owes you ${m(owed)}.` : `Imehifadhiwa. Sasa ${who} anadaiwa ${m(owed)}.`,
+    savedPayment: (who: string, left: number) =>
+      left
+        ? en ? `Payment saved. ${who} still owes you ${m(left)}.` : `Malipo yamehifadhiwa. ${who} bado anadaiwa ${m(left)}.`
+        : en ? `Payment saved. ${who} owes you nothing now.` : `Malipo yamehifadhiwa. ${who} hana deni tena.`,
     savedStock: (lines: { product: Product; quantity: number }[]) =>
       en
         ? `Stock updated. You now have ${goods(lines.map((l) => ({ ...l, quantity: l.product.stock })))}.`
@@ -134,7 +169,7 @@ export function speaker(lang: Lang, currency: string) {
     savedPrice: (p: Product, price: number) =>
       en ? `${p.name} now costs ${m(price)}.` : `Bei ya ${p.name} sasa ni ${m(price)}.`,
     savedProduct: (name: string) => (en ? `${name} has been added to your products.` : `${name} imeongezwa kwenye bidhaa zako.`),
-    savedUndo: () => (en ? "Done. That entry has been undone and your stock is corrected." : "Tayari. Rekodi hiyo imetenguliwa na hisa imerekebishwa."),
+    savedUndo: () => (en ? "Done. That entry has been undone, and your records are corrected." : "Tayari. Rekodi hiyo imetenguliwa, na kumbukumbu zako zimerekebishwa."),
     sent: (customer: string) => (en ? `Your reply to ${customer} has been sent.` : `Jibu lako kwa ${customer} limetumwa.`),
     alreadySaved: () => (en ? "That was already saved. I did not save it again." : "Hiyo ilishahifadhiwa. Sijaihifadhi tena."),
     cancelled: () => (en ? "Cancelled. Nothing was changed." : "Imeghairiwa. Hakuna kilichobadilika."),
@@ -161,6 +196,21 @@ export function speaker(lang: Lang, currency: string) {
         : en
           ? `You have ${of(p, p.stock)} remaining.${p.stock <= p.lowStockAt ? " That is low. Consider restocking." : ""}`
           : `Una ${of(p, p.stock)}.${p.stock <= p.lowStockAt ? " Hisa ni ndogo. Fikiria kuongeza." : ""}`,
+    debt: (c: Customer) =>
+      c.owedCents
+        ? en ? `${c.name} owes you ${m(c.owedCents)}.` : `${c.name} anadaiwa ${m(c.owedCents)}.`
+        : en ? `${c.name} owes you nothing.` : `${c.name} hana deni.`,
+    debts: (customers: Customer[]) => {
+      const owing = customers.filter((c) => c.owedCents > 0);
+      if (!owing.length) return en ? "Nobody owes you money." : "Hakuna mteja anayedaiwa.";
+      const first = owing.slice(0, 5).map((c) => `${c.name}, ${m(c.owedCents)}`);
+      const more = owing.length - first.length;
+      if (more) first.push(en ? `${more} more on the Debts page` : `wengine ${more} kwenye ukurasa wa Madeni`);
+      const total = m(owing.reduce((sum, c) => sum + c.owedCents, 0));
+      return en ? `Customers owe you ${total}: ${list(first, lang)}.` : `Wateja wanadaiwa ${total}: ${list(first, lang)}.`;
+    },
+    owed: (total: number) =>
+      total ? (en ? `Customers owe you ${m(total)} in total.` : `Wateja wanadaiwa jumla ya ${m(total)}.`) : "",
     price: (p: Product) =>
       en ? `${p.name} costs ${m(p.priceCents)} per ${unitName(p.unit, lang)}.` : `Bei ya ${p.name} ni ${m(p.priceCents)} kwa ${unitName(p.unit, lang)}.`,
     low: (products: Product[]) =>
@@ -198,8 +248,8 @@ export function speaker(lang: Lang, currency: string) {
         : "",
     help: () =>
       en
-        ? 'You can say: "I sold two packets of sugar." "Add ten loaves of bread." "I spent 200 shillings on transport." "How much have I sold today?" "How many eggs are left?" "What is running low?" "Read my messages." "Give me my report." To correct a mistake, say "Undo".'
-        : 'Unaweza kusema: "Nimeuza pakiti mbili za sukari." "Ongeza mikate kumi." "Nimetumia shilingi mia mbili kwa usafiri." "Nimeuza kiasi gani leo?" "Nina mayai ngapi?" "Bidhaa gani zinaisha?" "Soma ujumbe." "Nipe ripoti." Kurekebisha kosa, sema "Tengua".',
+        ? 'You can say: "I sold two packets of sugar." "Add ten loaves of bread." "I spent 200 shillings on transport." "How much have I sold today?" "How many eggs are left?" "What is running low?" "Mary took two packets of sugar on credit." "Who owes me money?" "Read my messages." "Give me my report." To correct a mistake, say "Undo".'
+        : 'Unaweza kusema: "Nimeuza pakiti mbili za sukari." "Ongeza mikate kumi." "Nimetumia shilingi mia mbili kwa usafiri." "Nimeuza kiasi gani leo?" "Nina mayai ngapi?" "Bidhaa gani zinaisha?" "Mary amechukua pakiti mbili za sukari kwa deni." "Nani ana deni?" "Soma ujumbe." "Nipe ripoti." Kurekebisha kosa, sema "Tengua".',
 
     // Problems
     unknown: () =>
@@ -218,6 +268,11 @@ export function speaker(lang: Lang, currency: string) {
       en
         ? `You only have ${of(p, p.stock)} in stock, so nothing was saved. If the count is wrong, say "Set ${p.name} stock to", then the right number.`
         : `Una ${of(p, p.stock)} pekee, kwa hivyo hakuna kilichohifadhiwa. Kama hesabu si sahihi, sema "Weka hisa ya ${p.name} iwe", kisha nambari sahihi.`,
+    noCustomer: (who: string) =>
+      en ? `I have no debt under the name ${who}, so nothing was changed.` : `Sina deni lolote kwa jina ${who}, kwa hivyo hakuna kilichobadilika.`,
+    paidTooMuch: (who: string, owed: number) =>
+      en ? `${who} owes you only ${m(owed)}, so nothing was saved.` : `${who} anadaiwa ${m(owed)} pekee, kwa hivyo hakuna kilichohifadhiwa.`,
+    alreadyPaid: () => (en ? "I cannot undo that, because it has already been paid for." : "Siwezi kutengua hiyo, kwa sababu tayari imelipwa."),
     cannotUndo: (p: Product) =>
       en
         ? `I cannot undo that, because some of the ${p.name} has already been sold.`

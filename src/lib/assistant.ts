@@ -1,6 +1,7 @@
 import { interpret } from "./ai";
 import type { Database, Queryable } from "./db";
-import { matchProduct } from "./language/match";
+import * as debts from "./debts";
+import { matchCustomer, matchProduct } from "./language/match";
 import { readDecision, readQuantity } from "./language/parse";
 import { readSetupAnswer, readShortcut, type Goods, type SetupStep } from "./language/setup";
 import { countWaiting, listMessages, sendReply } from "./messages";
@@ -11,7 +12,9 @@ import type { AssistantReply, Business, Command, Product, ReplyKind, SpokenItem 
 
 /** A change with every product and amount settled, exactly as it was read back to the owner. */
 type Plan =
-  | { do: "sale"; lines: shop.Line[] }
+  | { do: "sale"; lines: shop.Line[]; customer?: string }
+  | { do: "debt"; customer: string; amountCents: number }
+  | { do: "payment"; customerId: string; customer: string; amountCents: number }
   | { do: "stock"; lines: { productId: string; quantity: number }[] }
   | { do: "set_stock"; productId: string; quantity: number }
   | { do: "expense"; amountCents: number; note: string }
@@ -20,8 +23,8 @@ type Plan =
   | { do: "product"; name: string; unit: string; priceCents: number; stock: number; setup?: Goods[] }
   | { do: "undo"; transactionId: string }
   | { do: "send"; messageId: string; text: string; customer: string }
-  /** Not a change yet: the assistant needs to know which product, or how many. */
-  | { do: "ask"; need: "product" | "quantity"; index: number; options: string[]; command: Command }
+  /** Not a change yet: the assistant needs to know which product or customer, or how many. */
+  | { do: "ask"; need: "product" | "quantity" | "customer"; index: number; options: string[]; command: Command }
   | { do: "setup"; step: SetupStep; draft: Partial<Goods>; queue: Goods[]; added: boolean };
 
 interface OpenAction {
@@ -87,7 +90,7 @@ export async function respond(
     if (!product) return reply(say.changed(), "problem");
     const items = [{ product: product.name, quantity: null, totalCents: null }];
     command = { intent: input.quick.do === "sale" ? "record_sale" : "add_stock", items };
-  } else if (open?.command.do === "ask") command ??= fillGap(open.command, input.text, products);
+  } else if (open?.command.do === "ask") command ??= fillGap(open.command, input.text, products, open.command.need === "customer" ? await debts.listCustomers(db, business.id) : []);
   command ??= await interpret(db, business, input.text, products);
   // In an empty shop, almost everything else has to wait until there is something to sell.
   if (!products.length && NEEDS_PRODUCTS.has(command.intent)) return setup({}, [], false, say.setupStart());
@@ -206,7 +209,7 @@ const NEEDS_PRODUCTS = new Set<Command["intent"]>([
 ]);
 
 /** Uses a short answer such as "brown sugar" or "three" to complete the earlier request. */
-function fillGap(gap: Extract<Plan, { do: "ask" }>, text: string, products: Product[]): Command | null {
+function fillGap(gap: Extract<Plan, { do: "ask" }>, text: string, products: Product[], customers: debts.Customer[]): Command | null {
   const command = structuredClone(gap.command);
   if (gap.need === "quantity") {
     const quantity = readQuantity(text);
@@ -215,6 +218,12 @@ function fillGap(gap: Extract<Plan, { do: "ask" }>, text: string, products: Prod
     return command;
   }
   if (text.trim().split(/\s+/).length > 5) return null;
+  if (gap.need === "customer") {
+    const [customer, ...others] = matchCustomer(text, customers.filter((c) => gap.options.includes(c.id)));
+    if (!customer || others.length || !("customer" in command)) return null;
+    command.customer = customer.name;
+    return command;
+  }
   const match = matchProduct(text, products.filter((p) => gap.options.includes(p.id)));
   if (match.products.length !== 1) return null;
   const name = match.products[0]!.name;
@@ -286,6 +295,21 @@ async function prepare(
     }
     return { lines: lines.map((l) => ({ ...l, totalCents: l.totalCents! })), sure };
   };
+  /** The customer a name means, or null for a name that is not in the book. */
+  const findCustomer = async (spoken: string): Promise<{ customer: debts.Customer | null } | { stop: Outcome }> => {
+    const found = matchCustomer(spoken, await debts.listCustomers(db, business.id));
+    if (found.length < 2) return { customer: found[0] ?? null };
+    const some = found.slice(0, 5);
+    const options = some.map((c) => c.name);
+    return {
+      stop: {
+        plan: { do: "ask", need: "customer", index: 0, options: some.map((c) => c.id), command },
+        question: { text: say.askWhichCustomer(spoken, options), options },
+        sure: true,
+      },
+    };
+  };
+  const sameName = (spoken: string, customer: debts.Customer | null) => customer?.name.toLowerCase() === spoken.toLowerCase();
   const validAmount = (cents: number, min = 0) => Number.isFinite(cents) && cents >= min && cents <= MAX_CENTS;
 
   switch (command.intent) {
@@ -297,6 +321,16 @@ async function prepare(
       const total = found.lines.reduce((sum, l) => sum + l.totalCents, 0);
       if (!validAmount(total)) return answer(say.badNumber(), "problem");
       const lines = found.lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, totalCents: l.totalCents }));
+      if (command.customer) {
+        const who = await findCustomer(command.customer);
+        if ("stop" in who) return who.stop;
+        const customer = who.customer?.name ?? command.customer;
+        return {
+          plan: { do: "sale", lines, customer },
+          question: { text: say.askCredit(found.lines, total, customer, who.customer?.owedCents ?? null) },
+          sure: found.sure && sameName(command.customer, who.customer),
+        };
+      }
       return { plan: { do: "sale", lines }, question: { text: say.askSale(found.lines, total) }, sure: found.sure };
     }
     case "add_stock": {
@@ -324,6 +358,39 @@ async function prepare(
         sure: true,
       };
     }
+    case "record_debt": {
+      if (!validAmount(command.amountCents, 1)) return answer(say.badNumber(), "problem");
+      const who = await findCustomer(command.customer);
+      if ("stop" in who) return who.stop;
+      const customer = who.customer?.name ?? command.customer;
+      return {
+        plan: { do: "debt", customer, amountCents: command.amountCents },
+        question: { text: say.askDebt(customer, command.amountCents, who.customer?.owedCents ?? null) },
+        sure: sameName(command.customer, who.customer),
+      };
+    }
+    case "record_payment": {
+      const who = await findCustomer(command.customer);
+      if ("stop" in who) return who.stop;
+      const { customer } = who;
+      if (!customer) return answer(say.noCustomer(command.customer), "problem");
+      if (!customer.owedCents) return answer(say.debt(customer));
+      const amountCents = command.amountCents ?? customer.owedCents;
+      if (!validAmount(amountCents, 1)) return answer(say.badNumber(), "problem");
+      if (amountCents > customer.owedCents) return answer(say.paidTooMuch(customer.name, customer.owedCents), "problem");
+      return {
+        plan: { do: "payment", customerId: customer.id, customer: customer.name, amountCents },
+        question: { text: say.askPayment(customer.name, amountCents, customer.owedCents - amountCents) },
+        sure: command.amountCents !== null && sameName(command.customer, customer),
+      };
+    }
+    case "check_debt": {
+      const who = await findCustomer(command.customer);
+      if ("stop" in who) return who.stop;
+      return answer(who.customer ? say.debt(who.customer) : say.noCustomer(command.customer));
+    }
+    case "list_debts":
+      return answer(say.debts(await debts.listCustomers(db, business.id)));
     case "set_price": {
       const found = find(command.product);
       if ("stop" in found) return found.stop;
@@ -376,7 +443,7 @@ async function prepare(
     case "best_sellers":
       return answer(say.best(await shop.getReport(db, business, command.period)));
     case "report":
-      return answer(spokenReport(say, await shop.getReport(db, business, command.period)));
+      return answer(spokenReport(say, await shop.getReport(db, business, command.period), debts.totalOwed(await debts.listCustomers(db, business.id))));
     case "help":
       return answer(say.help());
     case "past_date":
@@ -386,8 +453,8 @@ async function prepare(
   }
 }
 
-export function spokenReport(say: Speaker, report: shop.Report): string {
-  return [say.sales(report), say.best(report), say.low(report.low), say.inventory(report)].filter(Boolean).join(" ");
+export function spokenReport(say: Speaker, report: shop.Report, owedCents: number): string {
+  return [say.sales(report), say.owed(owedCents), say.best(report), say.low(report.low), say.inventory(report)].filter(Boolean).join(" ");
 }
 
 /** Carries out the change after a yes, or drops it after a no. */
@@ -428,6 +495,7 @@ async function settle(
     if (error.code === "not_enough_stock") {
       return reply(plan.do === "undo" ? say.cannotUndo(error.product!) : say.notEnough(error.product!), "problem");
     }
+    if (error.code === "already_paid") return reply(say.alreadyPaid(), "problem");
     return reply(error.code === "name_taken" && plan.do === "product" ? say.productExists(plan.name) : say.changed(), "problem");
   }
 }
@@ -446,11 +514,21 @@ async function carryOut(
   };
   switch (plan.do) {
     case "sale": {
-      await shop.recordSale(tx, id, plan.lines, actionId);
+      const customerId = plan.customer ? await debts.customerNamed(tx, id, plan.customer) : undefined;
+      await shop.recordSale(tx, id, plan.lines, actionId, customerId);
       const lines = await withProducts(plan.lines);
       const low = lines.map((l) => l.product).filter((p) => p.stock <= p.lowStockAt);
+      if (customerId) return say.savedCredit(lines, plan.customer!, await debts.lockOwed(tx, id, customerId), low);
       return say.savedSale(lines, plan.lines.reduce((sum, l) => sum + l.totalCents, 0), low);
     }
+    case "debt": {
+      const customerId = await debts.customerNamed(tx, id, plan.customer);
+      await debts.recordDebt(tx, id, customerId, plan.amountCents, "", actionId);
+      return say.savedDebt(plan.customer, await debts.lockOwed(tx, id, customerId));
+    }
+    case "payment":
+      await debts.recordPayment(tx, id, plan.customerId, plan.amountCents, actionId);
+      return say.savedPayment(plan.customer, await debts.lockOwed(tx, id, plan.customerId));
     case "stock":
       await shop.recordRestock(tx, id, plan.lines, actionId);
       return say.savedStock(await withProducts(plan.lines));

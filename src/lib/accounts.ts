@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Database, Queryable, Row } from "./db";
 import { seedDemo } from "./demo";
@@ -36,6 +36,7 @@ const toBusiness = (r: Row): Business => ({
   name: r.name as string,
   ownerName: r.owner_name as string,
   isDemo: r.is_demo as boolean,
+  hasRecovery: Boolean(r.recovery_hash),
   currency: r.currency as string,
   timezone: r.timezone as string,
   settings: { ...defaultSettings, ...(r.settings as Partial<Settings>) },
@@ -56,17 +57,21 @@ export async function signUp(
 /** Matches no password. Has the same shape as a real hash, so checking it takes as long. */
 const DECOY_HASH = `${"00".repeat(16)}:${"00".repeat(64)}`;
 
-export async function logIn(db: Queryable, login: string, password: string): Promise<Business | "wrong" | "paused"> {
+/** Checks a password or a recovery code. Wrong tries of both count towards the same pause. */
+async function checkSecret(
+  db: Queryable, login: string, secret: string, column: "password_hash" | "recovery_hash",
+): Promise<Row | "wrong" | "paused"> {
   const [row] = await db.query("select *, locked_until > now() as paused from businesses where login = $1 and not is_demo", [
     normalizeLogin(login),
   ]);
   if (!row) {
     // Takes as long as a real check, so timing does not reveal which logins exist.
-    await passwordMatches(password, DECOY_HASH);
+    await passwordMatches(secret, DECOY_HASH);
     return "wrong";
   }
   if (row.paused) return "paused";
-  if (!(await passwordMatches(password, row.password_hash as string))) {
+  const stored = row[column] as string | null;
+  if (!(await passwordMatches(secret, stored ?? DECOY_HASH)) || !stored) {
     await db.query(
       `update businesses set failed_logins = case when failed_logins + 1 >= $2 then 0 else failed_logins + 1 end,
          locked_until = case when failed_logins + 1 >= $2 then now() + interval '5 minutes' else locked_until end
@@ -76,7 +81,57 @@ export async function logIn(db: Queryable, login: string, password: string): Pro
     return "wrong";
   }
   await db.query("update businesses set failed_logins = 0, locked_until = null where id = $1", [row.id]);
-  return toBusiness(row);
+  return row;
+}
+
+export async function logIn(db: Queryable, login: string, password: string): Promise<Business | "wrong" | "paused"> {
+  const row = await checkSecret(db, login, password, "password_hash");
+  return typeof row === "string" ? row : toBusiness(row);
+}
+
+const digitsOf = (code: string) => code.replace(/\D/g, "");
+
+/** Makes a new code of twelve digits, which are easy to write down, dictate and hear. The old one stops working. */
+export async function makeRecoveryCode(db: Queryable, businessId: string): Promise<string> {
+  const code = Array.from({ length: 12 }, () => randomInt(10)).join("");
+  await db.query("update businesses set recovery_hash = $2 where id = $1", [businessId, await hashPassword(code)]);
+  return code.replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
+/** Sets a new password with a recovery code. The code works once, and every device is signed out. */
+export async function resetPassword(db: Database, login: string, code: string, password: string): Promise<Business | "wrong" | "paused"> {
+  const row = await checkSecret(db, login, digitsOf(code), "recovery_hash");
+  if (typeof row === "string") return row;
+  const hash = await hashPassword(password);
+  return db.transaction(async (tx) => {
+    const [saved] = await tx.query(
+      "update businesses set password_hash = $2, recovery_hash = null where id = $1 and recovery_hash = $3 returning *",
+      [row.id, hash, row.recovery_hash],
+    );
+    if (!saved) return "wrong";
+    await tx.query("delete from sessions where business_id = $1", [row.id]);
+    return toBusiness(saved);
+  });
+}
+
+export async function checkPassword(db: Queryable, businessId: string, password: string): Promise<boolean> {
+  const [row] = await db.query("select password_hash from businesses where id = $1 and not is_demo", [businessId]);
+  return Boolean(row) && passwordMatches(password.slice(0, 200), row!.password_hash as string);
+}
+
+/** Changes the password and signs out every device. */
+export async function changePassword(db: Queryable, businessId: string, current: string, next: string): Promise<boolean> {
+  if (!(await checkPassword(db, businessId, current))) return false;
+  await db.query("update businesses set password_hash = $2 where id = $1", [businessId, await hashPassword(next)]);
+  await db.query("delete from sessions where business_id = $1", [businessId]);
+  return true;
+}
+
+/** Deletes a shop with everything in it. There is no way back. */
+export async function deleteShop(db: Queryable, businessId: string, password: string): Promise<boolean> {
+  if (!(await checkPassword(db, businessId, password))) return false;
+  await db.query("delete from businesses where id = $1", [businessId]);
+  return true;
 }
 
 /** A private practice shop with sample goods. Each visitor gets their own, and it is deleted after a day. */

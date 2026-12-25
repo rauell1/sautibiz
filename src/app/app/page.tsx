@@ -3,6 +3,7 @@ import { Goods } from "@/components/art";
 import { AskButton, Talk } from "@/components/talk";
 import { WeekChart } from "@/components/week-chart";
 import { getDb } from "@/lib/db";
+import { listCustomers, totalOwed } from "@/lib/debts";
 import { countWaiting } from "@/lib/messages";
 import { pictureOf } from "@/lib/goods";
 import { amountOf } from "@/lib/language/units";
@@ -17,6 +18,7 @@ export default async function TalkPage() {
   const t = ui(language);
   const db = await getDb();
   const report = await getReport(db, business, "today");
+  const owed = totalOwed(await listCustomers(db, business.id));
   const waiting = await countWaiting(db, business.id);
   const week = await getWeekSales(db, business);
   const today = (
@@ -34,6 +36,7 @@ export default async function TalkPage() {
         </ul>
       ) : <p>{t.nobody}</p>}
       {report.low.length > 4 && <Link href="/app/stock" className="more">{t.seeStock}</Link>}
+      <Link href="/app/debts" className="waiting"><span>{t.owedNow}<span className="sr">:</span></span> <strong>{money(owed, business.currency)}</strong></Link>
       <Link href="/app/messages" className="waiting"><span>{t.waitingMessages}<span className="sr">:</span></span> <strong>{waiting || t.nobody}</strong></Link>
     </section>
   );

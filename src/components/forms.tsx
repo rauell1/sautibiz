@@ -39,7 +39,7 @@ export function Field({
   defaultValue?: string;
   multiline?: boolean;
   type?: string;
-  inputMode?: "decimal" | "text" | "email";
+  inputMode?: "decimal" | "numeric" | "text" | "email";
   autoComplete?: string;
   required?: boolean;
 }) {

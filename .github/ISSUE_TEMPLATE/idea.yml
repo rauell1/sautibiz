@@ -1,0 +1,9 @@
+name: An idea / Wazo
+description: Write in English or Kiswahili. Short is fine.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would make your shop easier to run? / Nini kingerahisisha kuendesha duka lako?
+    validations: { required: true }

@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import windowArt from "@/art/window.webp";
 import { Art, Goods } from "@/components/art";
 import { Awning } from "@/components/awning";
-import { publicMetadata, PublicShell, readLang, StartButtons, type LangParam } from "@/components/public-shell";
+import { publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
 import { Trial } from "@/components/trial";
 import { Wave } from "@/components/wave";
 import type { Picture } from "@/lib/goods";
@@ -28,6 +29,7 @@ export default async function Home(props: LangParam) {
             <h1>{t.headline}</h1>
             <p className="lead">{t.lead}</p>
             <StartButtons lang={lang} />
+            <p className="have-shop">{t.haveShop} <Link href={withLang("/login", lang)}>{t.signIn}</Link></p>
           </div>
           <Art src={windowArt} className="window" eager />
         </div>

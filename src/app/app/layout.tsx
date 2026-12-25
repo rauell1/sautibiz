@@ -24,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             items={[
               { href: "/app", text: t.talk, icon: "talk" },
               { href: "/app/stock", text: t.stock, icon: "stock" },
+              { href: "/app/debts", text: t.debts, icon: "debts" },
               { href: "/app/reports", text: t.reports, icon: "reports" },
               { href: "/app/messages", text: t.messages, icon: "messages", count: waiting, countText: t.waitingCount },
               { href: "/app/history", text: t.history, icon: "history" },
@@ -33,6 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <Awning />
         {business.isDemo && <div className="notice"><p>{t.demoNote} <Link href={business.settings.language === "sw" ? "/signup?lang=sw" : "/signup"}>{t.demoCta}</Link></p></div>}
+        {!business.isDemo && !business.hasRecovery && <div className="notice"><p>{t.recoveryNote} <Link href="/app/settings#recovery">{t.recoveryMake}</Link></p></div>}
       </header>
       <Dock />
       <main id="main" tabIndex={-1} className="wrap">{children}</main>

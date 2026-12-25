@@ -5,6 +5,7 @@ import { Goods } from "@/components/art";
 import { WeekChart } from "@/components/week-chart";
 import { spokenReport } from "@/lib/assistant";
 import { getDb } from "@/lib/db";
+import { listCustomers, totalOwed } from "@/lib/debts";
 import { pictureOf } from "@/lib/goods";
 import { amountOf } from "@/lib/language/units";
 import { list, money, speaker } from "@/lib/say";
@@ -25,6 +26,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const period = periods.includes(asked) ? asked : "today";
   const db = await getDb();
   const report = await getReport(db, business, period);
+  const owed = totalOwed(await listCustomers(db, business.id));
   const week = await getWeekSales(db, business);
   const m = (cents: number) => money(cents, currency);
   return (
@@ -35,11 +37,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Link key={p} href={`/app/reports?period=${p}`} aria-current={p === period ? "page" : undefined}>{t.periods[p]}</Link>
         ))}
       </nav>
-      <ReadAloud key={period} text={spokenReport(speaker(language, currency), report)} settings={settings} t={t} />
+      <ReadAloud key={period} text={spokenReport(speaker(language, currency), report, owed)} settings={settings} t={t} />
       <dl className="figures">
         <div><dt>{t.sales}</dt><dd>{m(report.salesCents)}</dd></div>
         <div><dt>{t.expenses}</dt><dd>{m(report.expensesCents)}</dd></div>
         <div><dt>{report.profitCents < 0 ? t.loss : t.profit}</dt><dd>{m(Math.abs(report.profitCents))}</dd></div>
+        <div><dt>{t.owedNow}</dt><dd><Link href="/app/debts">{m(owed)}</Link></dd></div>
       </dl>
       {report.missingCost.length > 0 && <p>{fill(t.missingCost, { names: list(report.missingCost, language) })}</p>}
 

@@ -113,6 +113,17 @@ def bubble():
         o=rrect(1.15,.8,.26,dx,dz); m=mat(c,.35,coat=.3); extrude(o,.24,m,.08,y=y); extrude([(dx-.3*flip,dz-.3),(dx-.36*flip,dz-.66),(dx+.06*flip,dz-.34)][::-1 if flip>0 else 1],.2,m,.03,y=y)
         for k in (-1,0,1): ball(.075,mat(dots,.4),dx+k*.27,y-.12,dz,sy=.5)
     b("#5d9fe0","#ffffff",.2,1.12,.2,-1); b("#fbf8f0","#2b62a8",-.16,.66,-.12)
+def book():
+    "The shop's debt book, with a pencil"
+    def inner():
+        red=mat("#d5523f",.42,coat=.3); page=mat("#f7f3e6",.7); edge=mat("#e6dfc8",.8); band=mat("#07302b",.5)
+        box(.98,.2,1.24,red,.05,y=.0); box(.9,.16,1.14,page,.02,x=.05,y=-.01,z=.05); box(.98,.05,1.24,red,.025,y=-.1)
+        box(.13,.215,1.25,band,.04,x=-.44,y=-.005,z=-.005)
+        plate(.56,.34,art("deni",560,340,"#fffdf6","KES","#07302b"),x=.06,y=-.1275,z=.66)
+        for k in range(2): box(.5,.012,.035,mat("#f3b5a8",.5),.004,x=.06,y=-.128,z=.42-k*.13)
+        yel=mat("#ffc61a",.4,coat=.3); tube([(.28,-.22,.02),(.62,-.22,.98)],.062,yel); tube([(.62,-.22,.98),(.65,-.22,1.07)],.064,mat("#c4ccd2",.25,1)); tube([(.65,-.22,1.07),(.682,-.22,1.16)],.062,mat("#e98a78",.6))
+        tube([(.28,-.22,.02),(.245,-.22,-.08,.25)],.062,mat("#ecc995",.6))
+    group(inner,rot=18)
 def clock():
     r=mat("#c8402b",.35,coat=.5); k=mat("#18222b",.4)
     def f():

@@ -10,11 +10,12 @@ Before you start: use Chrome with a working microphone, open a new practice shop
 | 0:30 | "I have sold three packets of sugar and two litres of cooking oil." Wait, then say "Yes". | It reads back KES 1,120 before saving. No second press was needed. |
 | 1:30 | "How many packets of sugar do I have remaining?" | 17. The stock changed by itself. |
 | 2:00 | "How much have I sold today?" | KES 5,620: the day's 4,500 plus this sale. |
-| 2:30 | "I sold two hundred sugar." | It refuses, and says why. |
-| 3:00 | "Undo", then "Yes". | Mistakes are safe. |
-| 3:30 | "Read my messages", then "Yes". | The reply uses real stock and prices. |
-| 4:00 | "Give me my business report." | The whole day, spoken. |
-| 4:30 | On the first page choose **Kiswahili**, press the yellow button and say "Nimeuza pakiti tatu za sukari". | The same shop in Kiswahili, before anyone signs up. |
+| 2:20 | "Mary took two packets of sugar on credit", then "Yes". | Credit is how small shops work. A new name is pointed out, in case it was misheard. |
+| 3:00 | "Who owes me money?" | KES 1,210: Mama Njeri, Mary and Otieno. No notebook to read. |
+| 3:20 | "I sold two hundred sugar." | It refuses, and says why. |
+| 3:40 | "Undo", then "Yes". | Mistakes are safe. Mary's debt is gone as well. |
+| 4:00 | "Read my messages", then "Yes". | The reply uses real stock and prices. |
+| 4:30 | Sign out. On the first page choose **Kiswahili**, press the yellow button and say "Nimeuza pakiti tatu za sukari". | The same shop in Kiswahili, before anyone signs up. |
 
 ## Testing with disabled entrepreneurs
 
@@ -30,8 +31,9 @@ Automated checks passed, but no disabled person has tested SautiBiz yet. Do this
 2. Record that you sold some sugar and bread.
 3. Find out how much sugar is left.
 4. You made a mistake in the last sale. Fix it.
-5. Find out how the day went.
-6. Answer a customer who is asking about a price.
+5. A customer you know takes something and will pay later. Write that down.
+6. Find out how the day went, and who owes you money.
+7. Answer a customer who is asking about a price.
 
 **Record for each task:**
 
