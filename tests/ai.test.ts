@@ -38,7 +38,7 @@ it("uses Claude's reading, and the built-in parser when Claude fails or the dail
   const { interpret } = await import("@/lib/ai");
   const shop = await testShop(db);
   const products = await listProducts(db, shop.id);
-  const nothing = { items: [], product: null, unit: null, quantity: null, amount: null, note: null, period: null };
+  const nothing = { items: [], product: null, unit: null, quantity: null, amount: null, note: null, period: null, customer: null, on_credit: null };
 
   answer = { status: 200, body: { ...nothing, intent: "record_sale", items: [{ product: "Sugar", quantity: 2, line_total: null }] } };
   expect(await interpret(db, shop, "Mary took a couple of sugars", products)).toEqual({
@@ -65,7 +65,7 @@ it("uses Workers AI without a Claude key, then its second model, then the built-
   const products = await listProducts(db, shop.id);
   const calls: { model: string; input: any }[] = [];
   let working = 1;
-  let heard = { intent: "record_sale", items: [{ product: "Sugar", quantity: 5, line_total: null }], product: null, unit: null, quantity: null, amount: null, note: null, period: null };
+  let heard = { intent: "record_sale", items: [{ product: "Sugar", quantity: 5, line_total: null }], product: null, unit: null, quantity: null, amount: null, note: null, period: null, customer: null, on_credit: null };
   (globalThis as any)[cloudflare] = {
     ctx: {},
     env: { AI: { run: async (model: string, input: any) => {

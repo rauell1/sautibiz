@@ -70,7 +70,7 @@ function readItem(tokens: Token[]): SpokenItem | null {
   return { product, quantity, totalCents };
 }
 
-function readItems(tokens: Token[]): SpokenItem[] {
+export function readItems(tokens: Token[]): SpokenItem[] {
   const groups: Token[][] = [[]];
   for (const token of tokens) {
     if (JOINERS.has(token.text)) groups.push([]);

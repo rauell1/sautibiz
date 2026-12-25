@@ -32,6 +32,8 @@ export interface Business {
   name: string;
   ownerName: string;
   isDemo: boolean;
+  /** Whether the owner has a code for getting back in without the password. */
+  hasRecovery: boolean;
   currency: string;
   timezone: string;
   settings: Settings;
@@ -57,7 +59,13 @@ export interface SpokenItem {
 
 /** Everything the assistant can do. Speech is turned into one of these, then code carries it out. */
 export type Command =
-  | { intent: "record_sale"; items: SpokenItem[] }
+  /** With a customer, the goods were taken on credit. */
+  | { intent: "record_sale"; items: SpokenItem[]; customer?: string }
+  | { intent: "record_debt"; customer: string; amountCents: number }
+  /** Without an amount, the whole debt was paid. */
+  | { intent: "record_payment"; customer: string; amountCents: number | null }
+  | { intent: "check_debt"; customer: string }
+  | { intent: "list_debts" }
   | { intent: "add_stock"; items: SpokenItem[] }
   | { intent: "set_stock"; product: string; quantity: number }
   | { intent: "record_expense"; amountCents: number; note: string }

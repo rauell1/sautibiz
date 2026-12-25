@@ -2,7 +2,13 @@
 
 SautiBiz lets a shop owner run their business by speaking, in English or Kiswahili. It is built for entrepreneurs who are blind, have low vision, have limited mobility, or find reading and typing hard.
 
-Built for Hack for Inclusion 2027, Disability-Led Enterprise track.
+**[Open SautiBiz](https://sautibiz.rauell.workers.dev)** and press **Try a practice shop**. No account is needed. [Kwa Kiswahili](https://sautibiz.rauell.workers.dev/?lang=sw).
+
+[![Checks](https://github.com/rauell1/sautibiz/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rauell1/sautibiz/actions/workflows/ci.yml)
+
+![The first page of SautiBiz: a shop front with a striped awning, a shelf of goods, and a large yellow button that says Press and speak](docs/pictures/home.webp)
+
+Built for Hack for Inclusion 2027, Disability-Led Enterprise track. It has not been tested with disabled shop owners yet. [That is the next step](docs/demo-and-testing.md).
 
 ## Run it
 
@@ -26,13 +32,22 @@ Open http://localhost:3000 in Chrome, Edge or Safari. Press the yellow button on
 | How many packets of sugar are left? | Nina pakiti ngapi za sukari? | Stock of one product |
 | What is running low? | Bidhaa gani zinaisha? | Products to restock |
 | Change the price of sugar to 170 | Badilisha bei ya sukari iwe 170 | Changes a price |
+| Mary took two packets of sugar on credit | Mary amechukua pakiti mbili za sukari kwa deni | Reads it back, then updates the stock and Mary's debt |
+| Mama Njeri has paid 200 | Mama Njeri amelipa mia mbili | Takes a payment off a debt |
+| Who owes me money? | Nani ana deni? | Every debt, the largest first |
 | Read my messages | Soma ujumbe | Reads a customer message and offers a reply |
 | Give me my business report | Nipe ripoti ya biashara | The full spoken report |
 | How is my shop today? | Duka langu linaendeleaje leo? | Sales, what is running low, and who is waiting |
 | Set up my shop | Niandalie duka | Asks what you sell, one short question at a time, and saves each product after your yes |
 | Undo | Tengua | Reverses the last entry and corrects the stock |
 
-The yellow button is in the same place on every page, so you can speak wherever you are. Everything can also be done by typing, by touch or with a keyboard, on the Stock, Reports, Messages and History pages.
+![Four phone screens: a sale read back with Yes and No buttons, a sale on credit in Kiswahili, the debt book, and the highest contrast colours with large text](docs/pictures/phones.webp)
+
+The yellow button is in the same place on every page, so you can speak wherever you are. Everything can also be done by typing, by touch or with a keyboard, on the Stock, Debts, Reports, Messages and History pages.
+
+Owners stay in control of their records. In Settings they can download everything for a spreadsheet, get a recovery code for a forgotten password, and delete the whole shop.
+
+![The Reports page: sales, expenses, estimated profit, money owed, the last seven days and the best sellers](docs/pictures/reports.webp)
 
 ## How it works
 
@@ -44,7 +59,7 @@ The yellow button is in the same place on every page, so you can speak wherever 
 ```
 
 - **AI understands, code decides.** The AI only turns speech into a command. It never sees sales figures and never writes to the database. Every amount the owner hears is calculated by code from saved records.
-- **Nothing is saved by accident.** Changes are read back first. A repeated "yes" or a resent request is saved once. Stock cannot go below zero. Sales, stock changes and expenses can be undone and stay visible in the history.
+- **Nothing is saved by accident.** Changes are read back first. A repeated "yes" or a resent request is saved once. Stock and debts cannot go below zero. A name that is new to the debt book is always pointed out, so a misheard name is noticed. Every entry can be undone, and stays visible in the history.
 - **It keeps working without AI.** When no AI is set up or it cannot be reached, a built-in parser handles the commands above.
 
 | Part | Technology |
@@ -84,8 +99,8 @@ npm run build && npm run test:e2e
 |---|---|
 | `/` | The shopfront, with a working trial that stays in the browser and records nothing |
 | `/questions`, `/about`, `/privacy`, `/contact` | Information for visitors. Add `?lang=sw` for Kiswahili |
-| `/signup`, `/login` | Open a shop, or come back to one |
-| `/app` | The shop: Talk, Stock, Reports, Messages, History and Settings |
+| `/signup`, `/login`, `/reset` | Open a shop, come back to one, or set a new password with a recovery code |
+| `/app` | The shop: Talk, Stock, Debts, Reports, Messages, History and Settings |
 
 The email address on the Contact page is `CONTACT_EMAIL` in `src/lib/site.ts`. It is a placeholder that cannot receive messages until you replace it.
 
@@ -96,10 +111,12 @@ If the site moves to another address, set `SITE_URL` so shared links and search 
 - Speech recognition comes from the browser. Chrome sends audio to Google to do this, needs the internet, and Firefox does not support it. Typing works everywhere.
 - Many devices have no Kiswahili voice. Replies are then shown as text and announced to screen readers.
 - The Kiswahili wording should be reviewed by a fluent speaker before public use.
-- There is no password reset yet, and one deployment connects one WhatsApp number.
+- An owner who loses both the password and the recovery code cannot get back in. SautiBiz sends no email or SMS.
+- One deployment connects one WhatsApp number.
 - Profit is an estimate, and needs a buying price for each product.
 
 ## More
 
 - [Deploying to Cloudflare and Neon, and connecting WhatsApp](docs/deployment.md)
 - [Five-minute demo script and user testing plan](docs/demo-and-testing.md)
+- [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)

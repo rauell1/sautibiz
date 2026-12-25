@@ -259,10 +259,89 @@ test("answers customers and follows the automatic reply setting", async ({ page 
   await expect(page.getByText(/^Answered automatically: .*Rice at KES 180/)).toBeVisible();
 });
 
+test("writes down a debt by voice and takes a payment by touch", async ({ page }) => {
+  await fakeSpeech(page);
+  await openPracticeShop(page);
+  await page.getByRole("link", { name: "Debts", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Mama Njeri", "Otieno"]);
+  await page.getByRole("button", { name: "Press and speak" }).click();
+  await hear(page, "Mary took two packets of sugar on credit");
+  const dock = page.getByRole("region", { name: "Talk to your shop" });
+  await expect(dock).toContainText("Mary is a new name in your debt book.");
+  await hear(page, "yes");
+  const mary = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Mary", exact: true }) });
+  await expect(mary).toContainText("KES 320");
+  await page.keyboard.press("Escape");
+  await mary.getByText("Mary has paid").click();
+  await mary.getByLabel("Amount paid").fill("400");
+  await mary.getByRole("button", { name: "Save payment" }).click();
+  await expect(mary).toContainText("This is more than the customer owes.");
+  await expectAccessible(page);
+  await mary.getByLabel("Amount paid").fill("120");
+  await mary.getByRole("button", { name: "Save payment" }).click();
+  await expect(mary).toContainText("KES 200");
+  await page.getByRole("link", { name: "History" }).click();
+  await expect(page.getByRole("heading", { name: "Debt paid KES 120" })).toBeVisible();
+  await expect(page.getByText("Mary: Sugar, 2 packets")).toBeVisible();
+});
+
+test("an owner gets back in with a recovery code, downloads the records and deletes the shop", async ({ page }) => {
+  const login = `07${String(Date.now()).slice(-8)}`;
+  await page.goto("/signup");
+  await page.getByLabel("Shop name").fill("Achieng Shop");
+  await page.getByLabel("Your name").fill("Achieng");
+  await page.getByLabel("Phone number or email").fill(login);
+  await page.getByLabel("Password").fill("three plain words");
+  await page.getByRole("button", { name: "Create shop" }).click();
+  await page.waitForURL("**/app");
+  await page.getByRole("link", { name: "Get a recovery code" }).click();
+  const recovery = page.locator("#recovery");
+  await recovery.getByLabel("Your password").fill("a wrong guess");
+  await recovery.getByRole("button", { name: "Get a recovery code" }).click();
+  await expect(recovery).toContainText("That is not your password.");
+  await recovery.getByLabel("Your password").fill("three plain words");
+  await recovery.getByRole("button", { name: "Get a recovery code" }).click();
+  const shown = recovery.getByText(/Your recovery code is/);
+  await expect(shown).toBeVisible();
+  const code = /\d{4} \d{4} \d{4}/.exec(await shown.innerText())![0];
+  await expectAccessible(page);
+  await expect(page.getByRole("link", { name: "Get a recovery code" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your duka is listening.");
+
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Set a new password" }).click();
+  // The sign in page has a phone number field as well.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Set a new password");
+  await page.getByLabel("Phone number or email").fill(login);
+  await page.getByLabel("Recovery code").fill("0000 0000 0000");
+  await page.getByLabel("New password").fill("four other plain words");
+  await page.getByRole("button", { name: "Save the new password" }).click();
+  await expect(page.getByText("That login and recovery code do not match.")).toBeVisible();
+  await page.getByLabel("Recovery code").fill(code);
+  await page.getByLabel("New password").fill("four other plain words");
+  await page.getByRole("button", { name: "Save the new password" }).click();
+  await page.waitForURL("**/app");
+
+  await page.goto("/app/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("main").getByRole("link", { name: "History" }).click();
+  expect((await download).suggestedFilename()).toBe("sautibiz-history.csv");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.getByRole("main").getByLabel("Your password", { exact: true }).last().fill("four other plain words");
+  await page.getByRole("button", { name: "Delete this shop" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your duka is listening.");
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("private pages and the assistant need a signed-in owner", async ({ page, request }) => {
   await page.goto("/app/reports");
   await expect(page).toHaveURL(/\/login$/);
   expect((await request.post("/api/assistant", { data: { text: "report" } })).status()).toBe(401);
+  expect((await request.get("/api/records?what=history")).status()).toBe(401);
+  const policy = (await request.get("/")).headers()["content-security-policy"];
+  expect(policy).toContain("frame-ancestors 'none'");
   expect((await request.post("/api/whatsapp/webhook", { data: {} })).status()).toBe(503);
 });
 
@@ -272,7 +351,7 @@ for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest c
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
     await expectAccessible(page);
-    for (const path of ["/login", "/questions", "/about", "/privacy?lang=sw", "/contact"]) {
+    for (const path of ["/login", "/reset", "/questions", "/about", "/privacy?lang=sw", "/contact"]) {
       await page.goto(path);
       await expectAccessible(page);
     }
@@ -282,7 +361,7 @@ for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest c
     await page.getByLabel(theme, { exact: true }).check();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
-    for (const path of ["", "/stock", "/reports", "/messages", "/history", "/settings"]) {
+    for (const path of ["", "/stock", "/debts", "/reports", "/messages", "/history", "/settings"]) {
       await page.goto(`/app${path}`);
       for (const summary of (await page.locator("summary").all()).slice(0, 2)) await summary.click();
       await expectAccessible(page);

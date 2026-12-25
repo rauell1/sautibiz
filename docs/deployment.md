@@ -58,5 +58,5 @@ Replies wait for the owner unless they turn on automatic answers. WhatsApp allow
 ## Before real shops use it
 
 - Check the database's backup and restore settings. Neon's free plan keeps only a few hours of history.
-- Publish a privacy notice. It must say that spoken sentences, product names and customer messages are sent to an AI service. Sales records and customer phone numbers are personal data under Kenya's Data Protection Act.
-- Add a password reset.
+- Replace the placeholder address on the Contact page (`CONTACT_EMAIL` in `src/lib/site.ts`).
+- Have the Privacy page checked. It says that spoken sentences, product names and customer messages are sent to an AI service. Sales records, debts, and customers' names and phone numbers are personal data under Kenya's Data Protection Act.

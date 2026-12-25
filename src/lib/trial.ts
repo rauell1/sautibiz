@@ -1,4 +1,5 @@
 import { matchProduct } from "./language/match";
+import { readDebt } from "./language/debts";
 import { parseCommand, readDecision, readQuantity } from "./language/parse";
 import { readShortcut } from "./language/setup";
 import { GOODS } from "./samples";
@@ -64,6 +65,7 @@ export function createTrial(lang: Lang): (text: string) => TrialReply {
     }
     asked = missing = null;
     if (readShortcut(text) === "today") return answer(say.today({ salesCents, saleCount, low: low(), stock: products }, 0));
+    if (readDebt(text)) return answer(t.trialMore);
     const command = parseCommand(text);
     switch (command.intent) {
       case "record_sale":

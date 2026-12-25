@@ -1,3 +1,4 @@
+import { readDebt } from "./debts";
 import { tokenize, type Token } from "./numbers";
 import { FILLER, JOINERS, MONEY, parseCommand, readDecision } from "./parse";
 import { unitFromWord } from "./units";
@@ -98,6 +99,8 @@ export function readSetupAnswer(step: SetupStep, text: string): SetupAnswer {
   const decision = readDecision(text);
   if (decision === "no") return { is: step === "name" ? "finished" : "skip" };
   if (decision === "yes") return { is: "unclear" };
+
+  if (readDebt(text)) return { is: "another request" };
 
   const found = details(tokens);
   const { intent } = parseCommand(text.replace(SELLS, ""));

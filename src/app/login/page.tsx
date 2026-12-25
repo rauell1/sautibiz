@@ -15,6 +15,7 @@ export default async function LogIn(props: LangParam) {
     <PublicShell lang={lang} path="/login" narrow>
       <h1>{t.signInTitle}</h1>
       <div className="panel"><LogInForm lang={lang} /></div>
+      <p>{t.forgot} <Link href={withLang("/reset", lang)}>{t.resetTitle}</Link></p>
       <p>{t.newHere} <Link href={withLang("/signup", lang)}>{t.create}</Link></p>
     </PublicShell>
   );

@@ -5,7 +5,7 @@ import { GOODS } from "./samples";
 import type { Business, Product } from "./types";
 
 /**
- * Fills a practice shop: goods, a day of trading that adds up to KES 4,500, and two customer messages.
+ * Fills a practice shop: goods, a day of trading that adds up to KES 4,500, two debts and two customer messages.
  * Each table is written in one statement, because the database can be far from the server.
  */
 export async function seedDemo(tx: Queryable, business: Business): Promise<void> {
@@ -63,6 +63,17 @@ export async function seedDemo(tx: Queryable, business: Business): Promise<void>
     `insert into transaction_items (transaction_id, product_id, product_name, unit, stock_delta, line_total_cents, line_cost_cents)
      select r.* from jsonb_to_recordset($1::jsonb) as r(transaction_id uuid, product_id uuid, product_name text, unit text, stock_delta numeric, line_total_cents bigint, line_cost_cents bigint)`,
     [JSON.stringify(trading.flatMap((t) => t.items))],
+  );
+
+  // Two customers who still have to pay.
+  await tx.query(
+    `with book as (
+       insert into customers (business_id, name) values ($1, 'Mama Njeri'), ($1, 'Otieno') returning id, name
+     )
+     insert into transactions (business_id, kind, note, total_cents, customer_id, created_at)
+     select $1, 'debt', $2, case name when 'Otieno' then 24000 else 65000 end, id,
+       now() - make_interval(days => case name when 'Otieno' then 2 else 4 end) from book`,
+    [business.id, sw ? "deni la awali" : "earlier debt"],
   );
 
   const samples: [string, string, Product[]][] = sw

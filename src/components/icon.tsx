@@ -1,3 +1,4 @@
+import debts from "@/art/icon-debts.webp";
 import done from "@/art/icon-done.webp";
 import history from "@/art/icon-history.webp";
 import messages from "@/art/icon-messages.webp";
@@ -8,11 +9,12 @@ import stock from "@/art/icon-stock.webp";
 import talk from "@/art/icon-talk.webp";
 import { Art } from "./art";
 
-const ART = { done, history, messages, problem, reports, settings, stock, talk };
+const ART = { debts, done, history, messages, problem, reports, settings, stock, talk };
 
 const PATHS = {
   talk: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
   stock: "M4 8l8-4 8 4v8l-8 4-8-4ZM4 8l8 4 8-4M12 12v8",
+  debts: "M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4ZM5 19a2 2 0 0 1 2-2h12M9 8h6M9 12h4",
   reports: "M5 20V11M12 20V4M19 20v-6",
   messages: "M4 5h16v11H10l-5 4v-4H4Z",
   history: "M12 8v4.5l3 2M4.5 9A8 8 0 1 1 4 12M4 5v4h4",

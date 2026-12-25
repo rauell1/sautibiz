@@ -256,7 +256,11 @@ ul.shelf .sr { display: inline; }
 .bubble { padding: 0.8rem 1.1rem; font-size: 1.15rem; background: var(--mist); border-radius: 1.1rem 1.1rem 1.1rem 0.25rem; width: fit-content; }
 [data-theme="contrast"] .bubble { border: 2px solid; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1.25rem; padding: 1.4rem; background: var(--mist); border-radius: var(--radius); }
+.owing { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; }
+.owing h2 { margin: 0; overflow-wrap: anywhere; }
+.owing .amount { font-family: var(--display); font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.debts form { max-width: 24rem; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.25rem; padding: 1.4rem; background: var(--mist); border-radius: var(--radius); }
 [data-theme="contrast"] .figures { border: 2px solid; }
 .figures dt { font-weight: 700; }
 .figures dd { font-family: var(--display); font-size: 2.2rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -415,7 +419,7 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
     .bar .brand { font-size: 1.1rem; }
     .top-links a { gap: 0.4rem; padding-inline: 0.5rem; font-size: 0.95rem; }
     .menu {
-      position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+      position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0;
       padding: 0 0.2rem env(safe-area-inset-bottom); background: var(--bar); border-top: 1px solid var(--line);
     }
     .menu a { flex-direction: column; justify-content: center; gap: 0; min-height: 3.8rem; margin-block: 0.2rem; padding: 0; font-size: 0.78rem; }
@@ -480,7 +484,7 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
 [data-theme="contrast"] .steps .spoken { background: #000000; border: 2px solid; }
 .mist { background: var(--mist); }
 .mist .block { padding-bottom: 0; }
-.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1.75rem; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1.75rem; }
 .points p { margin: 0 0 0.5rem; }
 .points .say { color: var(--action); font-weight: 700; }
 div.shelf { margin-top: 2.5rem; gap: 0.5rem; }
