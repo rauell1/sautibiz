@@ -14,7 +14,7 @@ Before you start: use Chrome with a working microphone, open a new practice shop
 | 3:00 | "Undo", then "Yes". | Mistakes are safe. |
 | 3:30 | "Read my messages", then "Yes". | The reply uses real stock and prices. |
 | 4:00 | "Give me my business report." | The whole day, spoken. |
-| 4:30 | Open a practice shop with **Jaribu kwa Kiswahili** and say "Nimeuza pakiti tatu za sukari". | The same shop in Kiswahili. |
+| 4:30 | On the first page choose **Kiswahili**, press the yellow button and say "Nimeuza pakiti tatu za sukari". | The same shop in Kiswahili, before anyone signs up. |
 
 ## Testing with disabled entrepreneurs
 

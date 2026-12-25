@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AssistantProvider } from "@/components/assistant";
+import { Awning } from "@/components/awning";
+import { Logo } from "@/components/logo";
 import { Nav, NavLink } from "@/components/nav";
 import { Dock } from "@/components/talk";
 import { getDb } from "@/lib/db";
@@ -16,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       <header className="bar">
         <div className="inner">
-          <p className="brand">{business.name}</p>
+          <p className="brand"><Logo />{business.name}</p>
           <Nav
             label={t.nav}
             items={[
@@ -29,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           />
           <div className="top-links"><NavLink href="/app/settings" text={t.settings} icon="settings" /></div>
         </div>
+        <Awning />
         {business.isDemo && <div className="notice"><p>{t.demoNote} <Link href={business.settings.language === "sw" ? "/signup?lang=sw" : "/signup"}>{t.demoCta}</Link></p></div>}
       </header>
       <Dock />

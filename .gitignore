@@ -13,3 +13,10 @@ playwright-report/
 .open-next/
 .wrangler/
 .dev.vars*
+
+# 3D rendering
+tools/art/v/
+tools/art/out/
+tools/art/tex/
+tools/art/b.ttf
+__pycache__/

@@ -29,9 +29,9 @@ export async function fakeSpeech(page: Page) {
   });
 }
 
-export async function openPracticeShop(page: Page, button = "Try a practice shop") {
-  await page.goto("/");
-  await page.getByRole("button", { name: button }).click();
+export async function openPracticeShop(page: Page, lang: "en" | "sw" = "en") {
+  await page.goto(lang === "sw" ? "/?lang=sw" : "/");
+  await page.getByRole("button", { name: lang === "sw" ? "Jaribu duka la mfano" : "Try a practice shop" }).first().click();
   await page.waitForURL("**/app");
 }
 
@@ -40,4 +40,13 @@ export async function expectAccessible(page: Page) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
+}
+
+/** Compares with the page's own width: on a phone, the window's width grows along with whatever is too wide. */
+export async function expectNoSidewaysScrolling(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return { scrollWidth, clientWidth };
+  });
+  expect(scrollWidth, `sideways scrolling on ${page.url()}`).toBeLessThanOrEqual(clientWidth);
 }

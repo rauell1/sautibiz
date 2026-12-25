@@ -21,6 +21,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "next": "^16.5.3",
     "pg": "^8.23.1",

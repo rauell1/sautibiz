@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { LogInForm } from "@/components/account-forms";
-import { PublicShell, readLang, withLang, type LangParam } from "@/components/public-shell";
+import { publicMetadata, PublicShell, readLang, withLang, type LangParam } from "@/components/public-shell";
 import { front } from "@/lib/ui";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const generateMetadata = async (props: LangParam) => {
+  const lang = await readLang(props);
+  return publicMetadata(lang, "/login", front(lang).signInTitle);
+};
 
 export default async function LogIn(props: LangParam) {
   const lang = await readLang(props);

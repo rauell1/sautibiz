@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDemo } from "@/lib/accounts";
 import { respond } from "@/lib/assistant";
 import type { Database } from "@/lib/db";
-import { getReport, listHistory, listProducts } from "@/lib/shop";
+import { getReport, getWeekSales, listHistory, listProducts } from "@/lib/shop";
 import type { Business } from "@/lib/types";
 import { testDb, testShop } from "./helpers";
 
@@ -173,6 +173,21 @@ describe("reports", () => {
     expect((await talk(b)("How much have I sold today?")).text).toContain("KES 4,500");
     expect(await stock(b, "Sugar")).toBe(20);
     expect((await getReport(db, b, "yesterday")).saleCount).toBe(1);
+  });
+
+  it("counts each of the last seven days once, without undone sales", async () => {
+    const b = await testShop(db, { confirm: false });
+    await talk(b)("sold 2 sugar");
+    const day = async (ago: string) =>
+      db.query("insert into transactions (id, business_id, kind, note, total_cents, created_at) values (gen_random_uuid(), $1, 'sale', '', 5000, now() - $2::interval)", [b.id, ago]);
+    await day("6 days");
+    await day("7 days");
+    const week = await getWeekSales(db, b);
+    expect(week.map((d) => d.salesCents)).toEqual([5000, 0, 0, 0, 0, 0, 32000]);
+    expect(Date.parse(week[6]!.date) - Date.parse(week[0]!.date)).toBe(6 * 86_400_000);
+    await talk(b)("undo");
+    await talk(b)("yes");
+    expect((await getWeekSales(db, b))[6]!.salesCents).toBe(0);
   });
 });
 

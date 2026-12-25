@@ -1,0 +1,21 @@
+import banana from "./banana.webp";
+import bread from "./bread.webp";
+import carton from "./carton.webp";
+import eggs from "./eggs.webp";
+import flour from "./flour.webp";
+import milk from "./milk.webp";
+import oil from "./oil.webp";
+import onion from "./onion.webp";
+import potato from "./potato.webp";
+import rice from "./rice.webp";
+import sack from "./sack.webp";
+import salt from "./salt.webp";
+import soap from "./soap.webp";
+import soda from "./soda.webp";
+import sugar from "./sugar.webp";
+import tea from "./tea.webp";
+import tin from "./tin.webp";
+import tomato from "./tomato.webp";
+import water from "./water.webp";
+
+export const goodsArt = { banana, bread, carton, eggs, flour, milk, oil, onion, potato, rice, sack, salt, soap, soda, sugar, tea, tin, tomato, water };

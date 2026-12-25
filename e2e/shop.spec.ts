@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, fakeSpeech, openPracticeShop } from "./helpers";
+import { expectAccessible, expectNoSidewaysScrolling, fakeSpeech, openPracticeShop } from "./helpers";
 
 const hear = (page: Page, text: string) => page.evaluate((t) => (window as any).hear(t), text);
 const listening = (page: Page) => page.evaluate(() => (window as any).listening);
@@ -26,7 +26,7 @@ test("records a sale by voice, including the spoken yes", async ({ page }) => {
 
 test("works in Kiswahili from the first page", async ({ page }) => {
   await fakeSpeech(page);
-  await openPracticeShop(page, "Jaribu kwa Kiswahili");
+  await openPracticeShop(page, "sw");
   await expect(page.locator("html")).toHaveAttribute("lang", "sw");
   await page.getByRole("button", { name: "Bonyeza uongee" }).click();
   await hear(page, "nimeuza pakiti tatu za sukari");
@@ -116,19 +116,73 @@ test("the yellow button works on other pages, and the page updates", async ({ pa
 test("the day at a glance leads to each page and can be heard", async ({ page }) => {
   await openPracticeShop(page);
   await expect(page.getByRole("link", { name: /^Sold today/ })).toContainText("KES 4,500");
-  await expect(page.getByRole("link", { name: /^Running low/ })).toContainText("Milk and Soap");
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today.getByRole("listitem").filter({ hasText: "Soap" })).toContainText("3 bars");
+  // Seven days, the last of them today, each with its amount as text.
+  const days = today.getByRole("list", { name: "The last 7 days" }).getByRole("listitem");
+  await expect(days).toHaveCount(7);
+  await expect(days.last()).toHaveText(/^Today: KES 4,500$/);
   await page.getByRole("button", { name: "Hear how today is going" }).click();
   await expect(page.getByRole("region", { name: "Reply" })).toContainText("2 customers are waiting for an answer.");
   await page.getByRole("link", { name: /^Customers waiting/ }).click();
   await page.waitForURL("**/app/messages");
 });
 
+test("the speak button on the first page works without a shop", async ({ page }) => {
+  await fakeSpeech(page);
+  const calls: string[] = [];
+  page.on("request", (request) => { if (request.method() === "POST") calls.push(request.url()); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Press and speak" }).click();
+  await hear(page, "I sold three packets of sugar");
+  const trial = page.getByRole("region", { name: "Your trial" });
+  await expect(trial).toContainText("The total is KES 480. Shall I save it?");
+  // It listens for the answer without another press, as in the app.
+  await expect.poll(() => listening(page)).toBe(2);
+  await expectAccessible(page);
+  await trial.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(trial).toContainText("In your own shop, this is now saved.");
+  await trial.getByLabel("Or type it").fill("How many packets of sugar are left?");
+  await page.keyboard.press("Enter");
+  await expect(trial).toContainText("You have 17 packets of Sugar remaining.");
+  expect(calls).toEqual([]);
+});
+
+test("the public pages can be reached from the menu, found and shared", async ({ page, request }) => {
+  await page.goto("/?lang=sw");
+  await page.getByRole("button", { name: "Menyu" }).click();
+  await page.getByRole("link", { name: "Maswali" }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maswali yanayoulizwa");
+  await expect(page).toHaveTitle("Maswali yanayoulizwa | SautiBiz");
+  await page.getByRole("link", { name: "Faragha" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faragha");
+  const picture = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect((await request.get(new URL(picture!).pathname)).headers()["content-type"]).toBe("image/png");
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/privacy?lang=sw");
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /app");
+  for (const icon of (await (await request.get("/manifest.webmanifest")).json()).icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  expect((await page.goto("/nothing-here"))!.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page does not exist");
+  await expectAccessible(page);
+});
+
+test("the highest contrast colours use plain drawings in place of 3D pictures", async ({ page }) => {
+  await openPracticeShop(page);
+  const mic = page.getByRole("button", { name: "Press and speak" }).locator(".mic");
+  await expect(mic.locator("img")).toBeVisible();
+  // The picture really loaded.
+  expect(await mic.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.evaluate(() => { document.documentElement.dataset.theme = "contrast"; });
+  await expect(mic.locator("img")).toBeHidden();
+  await expect(mic.locator("svg")).toBeVisible();
+});
+
 test("the pages before sign in work in Kiswahili", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Kiswahili", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Endesha duka lako kwa kuongea.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Duka lako linasikiliza.");
   await expectAccessible(page);
-  await page.getByRole("link", { name: "Fungua duka lako" }).click();
+  await page.getByRole("link", { name: "Fungua duka lako" }).first().click();
   await page.getByRole("button", { name: "Fungua duka" }).click();
   await expect(page.getByText("Weka jina la duka lako")).toBeVisible();
   await expect(page.getByLabel("Kiswahili")).toBeChecked();
@@ -202,10 +256,14 @@ test("private pages and the assistant need a signed-in owner", async ({ page, re
 
 for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest contrast", "Largest"]] as const) {
   test(`every page meets WCAG 2.2 AA checks: ${theme}, ${size} text`, async ({ page }) => {
+    // A small phone, where long words and wide tables show first.
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
     await expectAccessible(page);
-    await page.goto("/login");
-    await expectAccessible(page);
+    for (const path of ["/login", "/questions", "/about", "/privacy?lang=sw"]) {
+      await page.goto(path);
+      await expectAccessible(page);
+    }
     await openPracticeShop(page);
     await page.goto("/app/settings");
     await page.getByRole("group", { name: "Text size" }).getByLabel(size, { exact: true }).check();
@@ -216,8 +274,13 @@ for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest c
       await page.goto(`/app${path}`);
       for (const summary of (await page.locator("summary").all()).slice(0, 2)) await summary.click();
       await expectAccessible(page);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, `sideways scrolling on /app${path}`).toBeLessThanOrEqual(0);
+      await expectNoSidewaysScrolling(page);
+    }
+    // The public pages follow the same settings.
+    for (const path of ["/about", "/questions"]) {
+      await page.goto(path);
+      await expectAccessible(page);
+      await expectNoSidewaysScrolling(page);
     }
   });
 }

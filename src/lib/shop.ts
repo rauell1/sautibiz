@@ -277,3 +277,18 @@ export async function getReport(
     stock,
   };
 }
+
+export interface DaySales { /** Midday on that date, in UTC, so its name is the same in every time zone. */ date: string; salesCents: number }
+
+/** Sales for each of the last seven days, oldest first, in the shop's own time zone. */
+export async function getWeekSales(db: Queryable, business: { id: string; timezone: string }): Promise<DaySales[]> {
+  const rows = await db.query(
+    `select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(sum(t.total_cents), 0) as sales
+     from generate_series((now() at time zone $2)::date - 6, (now() at time zone $2)::date, interval '1 day') as d(day)
+     left join transactions t on t.business_id = $1 and t.kind = 'sale' and t.voided_at is null
+       and (t.created_at at time zone $2)::date = d.day::date
+     group by d.day order by d.day`,
+    [business.id, business.timezone],
+  );
+  return rows.map((r) => ({ date: `${r.day}T12:00:00Z`, salesCents: Number(r.sales) }));
+}

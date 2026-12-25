@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 in Chrome, Edge or Safari and choose **Try a practice shop**.
+Open http://localhost:3000 in Chrome, Edge or Safari. Press the yellow button on the first page to try a sale straight away, or choose **Try a practice shop** for the whole app.
 
 ## What it does
 
@@ -52,6 +52,7 @@ The yellow button is in the same place on every page, so you can speak wherever 
 | Interface | Next.js, React, TypeScript |
 | Database | PostgreSQL: Neon when hosted, embedded PGlite on your computer |
 | Understanding | Cloudflare Workers AI, or the Claude API when a key is set, with a built-in parser as backup |
+| Pictures | 3D models rendered once with Blender, see [tools/art](tools/art/README.md) |
 | Speech | The browser's own speech recognition and voices |
 | Customer messages | WhatsApp Cloud API |
 
@@ -60,6 +61,7 @@ The yellow button is in the same place on every page, so you can speak wherever 
 - A yellow talk button on every page, always in the same place on a phone, with a tone and vibration when listening starts and stops.
 - A setting for screen reader users, so replies are announced once and not spoken over.
 - Listens for "yes" without another press. A hands-free mode keeps listening after every reply.
+- Pictures are only decoration. In the highest contrast colours, 3D icons become plain line drawings.
 - Three text sizes, dark and highest-contrast colours, and four speaking speeds.
 - The Atkinson Hyperlegible typeface, made for low-vision readers.
 - Automated WCAG 2.2 AA checks run on every page. They cannot replace testing with disabled users: see [the testing plan](docs/demo-and-testing.md).
@@ -75,6 +77,17 @@ npm run build && npm run test:e2e
 ```
 
 `npx playwright install chromium` is needed once before the browser tests.
+
+## Pages
+
+| Address | What it is |
+|---|---|
+| `/` | The shopfront, with a working trial that stays in the browser and records nothing |
+| `/questions`, `/about`, `/privacy` | Information for visitors. Add `?lang=sw` for Kiswahili |
+| `/signup`, `/login` | Open a shop, or come back to one |
+| `/app` | The shop: Talk, Stock, Reports, Messages, History and Settings |
+
+If the site moves to another address, set `SITE_URL` so shared links and search engines use it.
 
 ## Known limits
 
