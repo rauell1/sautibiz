@@ -21,14 +21,14 @@ export const Said = ({ who, text }: { who: string; text: string }) => (
 
 /** What was heard, the reply, and the buttons that answer it. */
 function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
-  const { t, turns, state, silent, answer, repeat, hush } = useAssistant();
+  const { t, turns, state, silent, onPhone, answer, repeat, hush } = useAssistant();
   const latest = turns[0];
   const current = latest?.reply;
   return (
     <>
       {latest && <Said who={t.you} text={latest.said} />}
       <div className="reply" aria-live={live} aria-atomic={live && "true"}>
-        {current?.kind === "saved" ? <Icon name="done" /> : current?.kind === "problem" ? <Icon name="problem" /> : <Wave text={current?.text ?? empty ?? ""} />}
+        {current?.kind === "saved" ? <Icon name={onPhone ? "history" : "done"} /> : current?.kind === "problem" ? <Icon name="problem" /> : <Wave text={current?.text ?? empty ?? ""} />}
         <p key={latest?.id ?? 0}>{current?.text ?? empty}</p>
       </div>
       {current?.confirmId && (

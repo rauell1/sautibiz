@@ -48,6 +48,8 @@ export interface Product {
   costCents: number | null;
   stock: number;
   lowStockAt: number;
+  /** Goods were sold offline that the records say were not there, so the owner is asked to count. */
+  needsCount?: boolean;
 }
 
 export interface SpokenItem {

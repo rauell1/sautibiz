@@ -2,7 +2,7 @@
 
 SautiBiz lets a shop owner run their business by speaking, in English or Kiswahili. It is built for entrepreneurs who are blind, have low vision, have limited mobility, or find reading and typing hard.
 
-**[Open SautiBiz](https://sautibiz.rauell.workers.dev)** and press **Try a practice shop**. No account is needed. [Kwa Kiswahili](https://sautibiz.rauell.workers.dev/?lang=sw).
+**[Open SautiBiz](https://sautibiz.rauell.workers.dev)** and press **Try a practice shop**. No account is needed. [Kwa Kiswahili](https://sautibiz.rauell.workers.dev/?lang=sw). On Android, [get the app](https://sautibiz.rauell.workers.dev/android), which also works without internet.
 
 [![Checks](https://github.com/rauell1/sautibiz/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rauell1/sautibiz/actions/workflows/ci.yml)
 
@@ -60,6 +60,7 @@ Owners stay in control of their records. In Settings they can download everythin
 
 - **AI understands, code decides.** The AI only turns speech into a command. It never sees sales figures and never writes to the database. Every amount the owner hears is calculated by code from saved records.
 - **Nothing is saved by accident.** Changes are read back first. A repeated "yes" or a resent request is saved once. Stock and debts cannot go below zero. A name that is new to the debt book is always pointed out, so a misheard name is noticed. Every entry can be undone, and stays visible in the history.
+- **The Android app keeps working without internet.** It runs the same shop code on a copy of the shop kept on the phone, and the website saves each entry once, with its real time, when the connection is back. [How it works](docs/android.md).
 - **It keeps working without AI.** When no AI is set up or it cannot be reached, a built-in parser handles the commands above.
 
 | Part | Technology |
@@ -68,7 +69,8 @@ Owners stay in control of their records. In Settings they can download everythin
 | Database | PostgreSQL: Neon when hosted, embedded PGlite on your computer |
 | Understanding | Cloudflare Workers AI, or the Claude API when a key is set, with a built-in parser as backup |
 | Pictures | 3D models rendered once with Blender, see [tools/art](tools/art/README.md) |
-| Speech | The browser's own speech recognition and voices |
+| Speech | The browser's own speech recognition and voices, or Android's in the app |
+| Android app | Kotlin, in [android](android). It shows the website, and adds offline use, speech, a home screen button and alerts |
 | Customer messages | WhatsApp Cloud API |
 
 ## Accessibility
@@ -98,9 +100,10 @@ npm run build && npm run test:e2e
 | Address | What it is |
 |---|---|
 | `/` | The shopfront, with a working trial that stays in the browser and records nothing |
+| `/android` | What the Android app adds, and how to install it |
 | `/questions`, `/about`, `/privacy`, `/contact` | Information for visitors. Add `?lang=sw` for Kiswahili |
 | `/signup`, `/login`, `/reset` | Open a shop, come back to one, or set a new password with a recovery code |
-| `/offline.html` | What `public/sw.js` shows when there is no internet. No shop records are kept on the phone |
+| `/offline.html` | What `public/sw.js` shows when there is no internet. No shop records are kept on the phone. The Android app has its own worker, `public/app-worker.js`, for `/app` |
 | `/app` | The shop: Talk, Stock, Debts, Reports, Messages, History and Settings |
 
 The email address on the Contact page is `CONTACT_EMAIL` in `src/lib/site.ts`. It is a placeholder that cannot receive messages until you replace it.
@@ -110,6 +113,7 @@ If the site moves to another address, set `SITE_URL` so shared links and search 
 ## Known limits
 
 - Speech recognition comes from the browser. Chrome sends audio to Google to do this, needs the internet, and Firefox does not support it. Typing works everywhere.
+- Without internet, the app understands with the built-in parser, and reports, customer messages and settings are not available. Speaking offline depends on the phone having the language.
 - Many devices have no Kiswahili voice. Replies are then shown as text and announced to screen readers.
 - The Kiswahili wording should be reviewed by a fluent speaker before public use.
 - An owner who loses both the password and the recovery code cannot get back in. SautiBiz sends no email or SMS.
@@ -119,6 +123,7 @@ If the site moves to another address, set `SITE_URL` so shared links and search 
 ## More
 
 - [Deploying to Cloudflare and Neon, and connecting WhatsApp](docs/deployment.md)
+- [The Android app, and how to release the website and the app together](docs/android.md)
 - [Five-minute demo script and user testing plan](docs/demo-and-testing.md)
 - [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)
 

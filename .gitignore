@@ -20,3 +20,15 @@ tools/art/out/
 tools/art/tex/
 tools/art/b.ttf
 __pycache__/
+
+# Made by scripts/build-offline.mjs
+public/offline/
+public/app-worker.js
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+*.apk
+*.jks
+*.keystore

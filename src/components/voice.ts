@@ -1,6 +1,7 @@
 import type { Lang } from "@/lib/types";
+import { appInfo, inApp, onPhone, phoneRecognition, phoneSpeak, screenReaderOn, tell } from "./phone";
 
-/** Thin wrappers over the browser's own speech recognition and speech synthesis. */
+/** Thin wrappers over the browser's own speech recognition and speech synthesis, or the phone's inside the Android app. */
 
 export interface Recognition {
   lang: string;
@@ -15,6 +16,7 @@ export interface Recognition {
 }
 
 export function createRecognition(lang: Lang): Recognition | null {
+  if (inApp()) return phoneRecognition(lang);
   const w = window as unknown as Record<string, (new () => Recognition) | undefined>;
   const Recognizer = w.SpeechRecognition ?? w.webkitSpeechRecognition;
   if (!Recognizer) return null;
@@ -57,9 +59,10 @@ export function listenOnce(lang: Lang, on: { hearing: (text: string) => void; do
 }
 
 /** Why nothing was heard, in words the owner can act on. An empty text means they stopped it themselves. */
-export function whyNotHeard(failed: string, t: { micBlocked: string; voiceOffline: string; notHeard: string }): string {
+export function whyNotHeard(failed: string, t: { micBlocked: string; voiceOffline: string; voiceMissing: string; notHeard: string }): string {
   if (failed === "not-allowed" || failed === "service-not-allowed") return t.micBlocked;
   if (failed === "network") return t.voiceOffline;
+  if (failed === "language-not-supported") return t.voiceMissing;
   return failed === "aborted" ? "" : t.notHeard;
 }
 
@@ -70,8 +73,17 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | undefined {
 
 /** False only when the device's voices are known and none speaks Kiswahili. */
 export function canSpeak(lang: Lang): boolean {
+  if (inApp()) return appInfo()?.voices[lang] !== false;
   if (!("speechSynthesis" in window)) return false;
   return lang === "en" || !speechSynthesis.getVoices().length || Boolean(voiceFor(lang));
+}
+
+/** Calls back when the device's list of voices is ready or changes. */
+export function onVoices(check: () => void): () => void {
+  if (inApp()) return onPhone((m) => { if (m.type === "app") check(); });
+  if (!("speechSynthesis" in window)) return () => {};
+  speechSynthesis.addEventListener("voiceschanged", check);
+  return () => speechSynthesis.removeEventListener("voiceschanged", check);
 }
 
 // Goes up whenever speech starts or is stopped, so an interrupted reply can never report that it finished.
@@ -79,9 +91,10 @@ let speech = 0;
 
 /** Speaks sentence by sentence, because some browsers cut off long passages. */
 export function speak(text: string, lang: Lang, rate: number, done: () => void): void {
-  if (!canSpeak(lang)) return done();
+  if (!canSpeak(lang) || screenReaderOn()) return done();
   stopSpeaking();
   const mine = speech;
+  if (inApp()) return phoneSpeak(text, lang, rate, () => { if (mine === speech) done(); });
   const sentences = text.split(/(?<=[.?!]["”]?)\s+/).filter(Boolean);
   const finish = () => {
     if (mine !== speech) return;
@@ -102,7 +115,8 @@ export function speak(text: string, lang: Lang, rate: number, done: () => void):
 
 export function stopSpeaking(): void {
   speech += 1;
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (inApp()) tell({ type: "hush" });
+  else if ("speechSynthesis" in window) speechSynthesis.cancel();
 }
 
 let audio: AudioContext | undefined;
@@ -119,7 +133,8 @@ export function tone(kind: "start" | "stop"): void {
     oscillator.connect(gain).connect(audio.destination);
     oscillator.start();
     oscillator.stop(audio.currentTime + 0.15);
-    navigator.vibrate?.(kind === "start" ? 40 : 20);
+    // The app vibrates by itself, also when the button on the home screen was pressed.
+    if (!inApp()) navigator.vibrate?.(kind === "start" ? 40 : 20);
   } catch {
     // A missing tone must never stop someone from speaking.
   }

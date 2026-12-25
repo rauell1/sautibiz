@@ -11,7 +11,7 @@ import { ShopError } from "./shop";
 import type { AssistantReply, Business, Command, Product, ReplyKind, SpokenItem } from "./types";
 
 /** A change with every product and amount settled, exactly as it was read back to the owner. */
-type Plan =
+export type Plan =
   | { do: "sale"; lines: shop.Line[]; customer?: string }
   | { do: "debt"; customer: string; amountCents: number }
   | { do: "payment"; customerId: string; customer: string; amountCents: number }
@@ -20,7 +20,7 @@ type Plan =
   | { do: "expense"; amountCents: number; note: string }
   | { do: "price"; productId: string; priceCents: number }
   /** `setup` holds the products still to ask about, while the owner is setting up the shop. */
-  | { do: "product"; name: string; unit: string; priceCents: number; stock: number; setup?: Goods[] }
+  | { do: "product"; /** Chosen before it is saved, so it can be sold offline. */ id?: string; name: string; unit: string; priceCents: number; stock: number; setup?: Goods[] }
   | { do: "undo"; transactionId: string }
   | { do: "send"; messageId: string; text: string; customer: string }
   /** Not a change yet: the assistant needs to know which product or customer, or how many. */
@@ -43,8 +43,10 @@ export async function respond(
   db: Database,
   business: Business,
   input: { text: string; requestId?: string; actionId?: string; quick?: { do: "sale" | "stock"; productId: string } },
+  /** On a phone without internet, where nothing is saved until the server has it. */
+  onPhone = false,
 ): Promise<AssistantReply> {
-  const say = speaker(business.settings.language, business.currency);
+  const say = speaker(business.settings.language, business.currency, onPhone);
   const open = await findOpen(db, business.id, input.actionId);
   const setup = (draft: Partial<Goods>, queue: Goods[], added: boolean, before = "") =>
     askNext(db, business, say, { draft, queue, added, before, requestId: input.requestId });
@@ -195,7 +197,7 @@ async function askNext(
   }
   const step: SetupStep = name === undefined ? "name" : priceCents === undefined ? "price" : "stock";
   const plan: Plan = ready
-    ? { do: "product", name, unit, priceCents, stock: Math.round(stock * 1000) / 1000, setup: queue }
+    ? { do: "product", id: crypto.randomUUID(), name, unit, priceCents, stock: Math.round(stock * 1000) / 1000, setup: queue }
     : { do: "setup", step, draft, queue, added };
   text += ready ? say.askProduct(name, unit, priceCents, stock) : say.askSetup(step, draft, !added);
   const options = ready ? undefined : [step === "name" ? say.finished() : say.skip()];
@@ -408,7 +410,7 @@ async function prepare(
         return answer(say.badNumber(), "problem");
       }
       return {
-        plan: { do: "product", name, unit: command.unit, priceCents: command.priceCents, stock: command.stock },
+        plan: { do: "product", id: crypto.randomUUID(), name, unit: command.unit, priceCents: command.priceCents, stock: command.stock },
         question: { text: say.askProduct(name, command.unit, command.priceCents, command.stock) },
         sure: true,
       };
@@ -486,7 +488,7 @@ async function settle(
     const saved = await db.transaction(async (tx) => {
       // Closing the action is part of the same transaction, so it is saved once or not at all.
       if (!(await close(tx, open.id, "done"))) return reply(say.alreadySaved());
-      return reply(await carryOut(tx, business, say, plan, open.id), "saved");
+      return reply(await carryOut(tx, business, say, plan, { id: open.id }), "saved");
     });
     return saved.kind === "saved" && plan.do === "product" && plan.setup ? nextProduct(saved.text + " ", "saved") : saved;
   } catch (error) {
@@ -505,7 +507,7 @@ async function carryOut(
   business: Business,
   say: Speaker,
   plan: Exclude<Plan, { do: "ask" | "setup" | "send" }>,
-  actionId: string,
+  mark: shop.Mark,
 ): Promise<string> {
   const id = business.id;
   const withProducts = async <L extends { productId: string }>(lines: L[]) => {
@@ -515,7 +517,7 @@ async function carryOut(
   switch (plan.do) {
     case "sale": {
       const customerId = plan.customer ? await debts.customerNamed(tx, id, plan.customer) : undefined;
-      await shop.recordSale(tx, id, plan.lines, actionId, customerId);
+      await shop.recordSale(tx, id, plan.lines, mark, customerId);
       const lines = await withProducts(plan.lines);
       const low = lines.map((l) => l.product).filter((p) => p.stock <= p.lowStockAt);
       if (customerId) return say.savedCredit(lines, plan.customer!, await debts.lockOwed(tx, id, customerId), low);
@@ -523,23 +525,23 @@ async function carryOut(
     }
     case "debt": {
       const customerId = await debts.customerNamed(tx, id, plan.customer);
-      await debts.recordDebt(tx, id, customerId, plan.amountCents, "", actionId);
+      await debts.recordDebt(tx, id, customerId, plan.amountCents, "", mark);
       return say.savedDebt(plan.customer, await debts.lockOwed(tx, id, customerId));
     }
     case "payment":
-      await debts.recordPayment(tx, id, plan.customerId, plan.amountCents, actionId);
+      await debts.recordPayment(tx, id, plan.customerId, plan.amountCents, mark);
       return say.savedPayment(plan.customer, await debts.lockOwed(tx, id, plan.customerId));
     case "stock":
-      await shop.recordRestock(tx, id, plan.lines, actionId);
+      await shop.recordRestock(tx, id, plan.lines, mark);
       return say.savedStock(await withProducts(plan.lines));
     case "set_stock": {
       const [line] = await withProducts([plan]);
       if (!line?.product) throw new ShopError("not_found");
-      await shop.setStock(tx, id, line.product, plan.quantity, actionId);
+      await shop.setStock(tx, id, line.product, plan.quantity, mark);
       return say.savedStock([{ product: { ...line.product, stock: plan.quantity }, quantity: plan.quantity }]);
     }
     case "expense":
-      await shop.recordExpense(tx, id, plan.amountCents, plan.note, actionId);
+      await shop.recordExpense(tx, id, plan.amountCents, plan.note, mark);
       return say.savedExpense(plan.amountCents);
     case "price": {
       await shop.setPrice(tx, id, plan.productId, plan.priceCents);
@@ -547,7 +549,7 @@ async function carryOut(
       return say.savedPrice(line!.product, plan.priceCents);
     }
     case "product":
-      await shop.createProduct(tx, id, { ...plan, aliases: [], costCents: null, lowStockAt: 5 });
+      await shop.createProduct(tx, id, { ...plan, aliases: [], costCents: null, lowStockAt: 5 }, plan.id);
       return say.savedProduct(plan.name);
     case "undo":
       await shop.voidTransaction(tx, id, plan.transactionId);

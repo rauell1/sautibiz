@@ -18,7 +18,8 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name !== STORE) await caches.delete(name);
+    // Only its own: the Android app keeps the shop in a store with another name.
+    for (const name of await caches.keys()) if (name.startsWith("offline-") && name !== STORE) await caches.delete(name);
     // Lets the page start loading while this file wakes up.
     await self.registration.navigationPreload?.enable();
     await self.clients.claim();

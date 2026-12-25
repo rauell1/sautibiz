@@ -12,7 +12,7 @@ The live site runs on Cloudflare Workers with a Neon PostgreSQL database. Hyperd
    DATABASE_URL="postgresql://..." npm run db:migrate
    ```
 
-   Run this again after every update that adds a file to `supabase/migrations`, before the new version goes live. A deployment does not do it for you.
+   Run this again after every update that adds a file to `supabase/migrations`, before the new version goes live. A [release](android.md#releasing) does it for you.
 
 Any PostgreSQL works. For Supabase, copy the **Transaction pooler** string and add `?sslmode=require&uselibpqcompat=true` to the end. Only the server talks to the database. Row level security is on with no policies, so Supabase's public API cannot read any table.
 
@@ -22,8 +22,8 @@ Any PostgreSQL works. For Supabase, copy the **Transaction pooler** string and a
 
 1. In Cloudflare, open **Hyperdrive** and add your database with its direct (not pooled) address. Turn caching off, so that a sale shows in the stock count at once.
 2. Put the Hyperdrive ID in `wrangler.jsonc`.
-3. Run `npm run cf:deploy`, or connect the repository under **Workers Builds** with the build command `npm ci && npm run cf:build` and the deploy command `npx opennextjs-cloudflare deploy`.
-4. Open `/api/health`. It shows `{"ok":true}` when the database is ready.
+3. Run `npm run cf:deploy` for the first deployment. After that, use [releases](android.md#releasing), which update the website and the Android app together. Do not also connect the repository under **Workers Builds**: it would put every merge online without the app and without the database changes.
+4. Open `/api/health`. It shows `"ok":true` and the version when the database is ready.
 
 Add secrets in the Worker's **Settings > Variables and Secrets**, or with `npx wrangler secret put NAME`. `.env.example` lists every setting, and `DATABASE_URL` is not needed when Hyperdrive is set up.
 
