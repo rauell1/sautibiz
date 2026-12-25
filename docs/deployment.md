@@ -31,9 +31,9 @@ Add secrets in the Worker's **Settings > Variables and Secrets**, or with `npx w
 
 - **Workers AI** is the default on Cloudflare and needs no key. It uses the `AI` binding in `wrangler.jsonc`, and Cloudflare charges the account for use above the free daily allowance.
 - **Claude** takes over when you add `ANTHROPIC_API_KEY`, except in practice shops.
+- **The built-in parser** does the work when neither is available, and whenever an AI call fails.
 
 The Privacy page says that text is understood by AI running on Cloudflare. If you set a Claude API key, change that sentence in `src/lib/ui.ts`, in both languages.
-- **The built-in parser** does the work when neither is available, and whenever an AI call fails.
 
 Each shop may make 300 AI calls a day (`AI_DAILY_LIMIT`). A practice shop may make 40, and all practice shops together 2,000.
 
