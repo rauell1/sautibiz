@@ -3,7 +3,7 @@
  * the phone, and pages always come fresh from the server.
  * Change the number whenever offline.html changes, so phones fetch the new one.
  */
-const STORE = "offline-1";
+const STORE = "offline-2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {

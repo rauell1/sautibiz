@@ -381,6 +381,10 @@ test("without internet it says that nothing was saved, and comes back by itself"
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stock");
   await page.goto("/app/history");
   await expect(page.getByText("Sugar, 3 packets")).toHaveCount(0);
+
+  // Even when the phone never says that it is connected again, the page keeps checking.
+  await page.goto("/offline.html");
+  await page.waitForURL("**/app");
 });
 
 test("private pages and the assistant need a signed-in owner", async ({ page, request }) => {

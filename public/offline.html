@@ -25,9 +25,12 @@
   <button type="button">Try again <span lang="sw">/ Jaribu tena</span></button>
 </main>
 <script>
-  document.querySelector("button").onclick = () => location.reload();
-  // A new connection needs a moment before it works.
-  addEventListener("online", () => setTimeout(() => location.reload(), 1000));
+  const open = () => (location.pathname.startsWith("/offline") ? location.replace("/app") : location.reload());
+  // A phone can say it is connected before anything gets through, so SautiBiz itself has to answer first.
+  const check = () => fetch("/sw.js", { method: "HEAD", cache: "no-store" }).then((reply) => reply.ok && open(), () => {});
+  document.querySelector("button").onclick = open;
+  addEventListener("online", check);
+  setInterval(check, 4000);
 </script>
 </body>
 </html>
