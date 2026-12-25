@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { AssistantProvider } from "@/components/assistant";
 import { Nav, NavLink } from "@/components/nav";
+import { Dock } from "@/components/talk";
 import { getDb } from "@/lib/db";
 import { countWaiting } from "@/lib/messages";
 import { requireBusiness } from "@/lib/session";
@@ -10,6 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const t = ui(business.settings.language);
   const waiting = await countWaiting(await getDb(), business.id);
   return (
+    <AssistantProvider t={t} settings={business.settings}>
     <div className="app">
       <header className="bar">
         <div className="inner">
@@ -28,7 +31,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         {business.isDemo && <div className="notice"><p>{t.demoNote} <Link href={business.settings.language === "sw" ? "/signup?lang=sw" : "/signup"}>{t.demoCta}</Link></p></div>}
       </header>
+      <Dock />
       <main id="main" tabIndex={-1} className="wrap">{children}</main>
     </div>
+    </AssistantProvider>
   );
 }

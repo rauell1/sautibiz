@@ -26,11 +26,12 @@ Automated checks passed, but no disabled person has tested SautiBiz yet. Do this
 
 **Tasks:** describe the goal, never the words to say.
 
-1. Record that you sold some sugar and bread.
-2. Find out how much sugar is left.
-3. You made a mistake in the last sale. Fix it.
-4. Find out how the day went.
-5. Answer a customer who is asking about a price.
+1. Set up a new shop with two products you really sell.
+2. Record that you sold some sugar and bread.
+3. Find out how much sugar is left.
+4. You made a mistake in the last sale. Fix it.
+5. Find out how the day went.
+6. Answer a customer who is asking about a price.
 
 **Record for each task:**
 

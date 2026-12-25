@@ -70,6 +70,8 @@ export type Command =
   | { intent: "sales_summary"; period: Period }
   | { intent: "best_sellers"; period: Period }
   | { intent: "report"; period: Period }
+  /** The day at a glance: sales, what is running low and who is waiting. */
+  | { intent: "today" }
   | { intent: "read_messages" }
   | { intent: "help" }
   /** A sale or expense for an earlier day, which cannot be recorded by voice. */

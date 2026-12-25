@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ReadAloud } from "@/components/talk";
+import { ReadAloud } from "@/components/read-aloud";
 import { spokenReport } from "@/lib/assistant";
 import { getDb } from "@/lib/db";
 import { amountOf } from "@/lib/language/units";

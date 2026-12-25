@@ -54,6 +54,14 @@ export function amountOfProduct(quantity: number, unit: string, name: string, la
   return `${amountOf(quantity, unit, lang)} ${known ? (quantity === 1 ? known.sw[1] : known.sw[3]) : "ya"} ${name}`;
 }
 
+/** "packets of Sugar", or "pakiti ngapi za Sukari" in Kiswahili: the middle of a "how many" question. */
+export function howMany(unit: string, name: string, lang: Lang): string {
+  const known = UNITS[unit];
+  if (lang === "en") return `How many ${known ? known.en[1] : unit} of ${name}`;
+  const units = known ? known.sw[2] : unit;
+  return `${units[0]!.toUpperCase()}${units.slice(1)} ngapi ${known ? known.sw[3] : "za"} ${name}`;
+}
+
 export function unitName(unit: string, lang: Lang): string {
   const known = UNITS[unit];
   return known ? (lang === "sw" ? known.sw[0] : known.en[0]) : unit;

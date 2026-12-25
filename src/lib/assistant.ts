@@ -2,7 +2,8 @@ import { interpret } from "./ai";
 import type { Database, Queryable } from "./db";
 import { matchProduct } from "./language/match";
 import { readDecision, readQuantity } from "./language/parse";
-import { listMessages, sendReply } from "./messages";
+import { readSetupAnswer, readShortcut, type Goods, type SetupStep } from "./language/setup";
+import { countWaiting, listMessages, sendReply } from "./messages";
 import { speaker, type Speaker } from "./say";
 import * as shop from "./shop";
 import { ShopError } from "./shop";
@@ -15,11 +16,13 @@ type Plan =
   | { do: "set_stock"; productId: string; quantity: number }
   | { do: "expense"; amountCents: number; note: string }
   | { do: "price"; productId: string; priceCents: number }
-  | { do: "product"; name: string; unit: string; priceCents: number; stock: number }
+  /** `setup` holds the products still to ask about, while the owner is setting up the shop. */
+  | { do: "product"; name: string; unit: string; priceCents: number; stock: number; setup?: Goods[] }
   | { do: "undo"; transactionId: string }
   | { do: "send"; messageId: string; text: string; customer: string }
   /** Not a change yet: the assistant needs to know which product, or how many. */
-  | { do: "ask"; need: "product" | "quantity"; index: number; options: string[]; command: Command };
+  | { do: "ask"; need: "product" | "quantity"; index: number; options: string[]; command: Command }
+  | { do: "setup"; step: SetupStep; draft: Partial<Goods>; queue: Goods[]; added: boolean };
 
 interface OpenAction {
   id: string;
@@ -36,14 +39,37 @@ const reply = (text: string, kind: ReplyKind = "answer"): AssistantReply => ({ t
 export async function respond(
   db: Database,
   business: Business,
-  input: { text: string; requestId?: string; actionId?: string },
+  input: { text: string; requestId?: string; actionId?: string; quick?: { do: "sale" | "stock"; productId: string } },
 ): Promise<AssistantReply> {
   const say = speaker(business.settings.language, business.currency);
   const open = await findOpen(db, business.id, input.actionId);
-  const decision = readDecision(input.text);
+  const setup = (draft: Partial<Goods>, queue: Goods[], added: boolean, before = "") =>
+    askNext(db, business, say, { draft, queue, added, before, requestId: input.requestId });
+
+  if (open?.command.do === "setup" && !input.quick) {
+    const { step, draft, queue, added } = open.command;
+    const heard = readSetupAnswer(step, input.text);
+    switch (heard.is) {
+      case "goods": return setup(heard.goods[0]!, heard.goods.slice(1), added);
+      case "price":
+      case "stock": {
+        const { is: _, ...details } = heard;
+        return setup({ ...draft, ...details, unit: details.unit ?? draft.unit }, queue, added);
+      }
+      case "skip": return setup(queue[0] ?? {}, queue.slice(1), added, say.setupSkipped());
+      case "unclear": return setup(draft, queue, added, say.setupUnclear());
+      case "finished":
+        await close(db, open.id, "cancelled");
+        return reply(say.setupDone((await shop.listProducts(db, business.id)).length));
+    }
+  }
+  const shortcut = input.quick ? null : readShortcut(input.text);
+  if (shortcut === "setup") return setup({}, [], false, say.setupStart());
+
+  const decision = input.quick ? null : readDecision(input.text);
 
   if (decision) {
-    if (open && open.command.do !== "ask") return settle(db, business, say, open, decision);
+    if (open && waitsForYes(open.command)) return settle(db, business, say, open, decision);
     if (open && decision === "no") {
       await close(db, open.id, "cancelled");
       return reply(say.cancelled());
@@ -55,21 +81,29 @@ export async function respond(
   }
 
   const products = await shop.listProducts(db, business.id);
-  let command = open?.command.do === "ask" ? fillGap(open.command, input.text, products) : null;
+  let command: Command | null = shortcut === "today" ? { intent: "today" } : null;
+  if (input.quick) {
+    const product = products.find((p) => p.id === input.quick!.productId);
+    if (!product) return reply(say.changed(), "problem");
+    const items = [{ product: product.name, quantity: null, totalCents: null }];
+    command = { intent: input.quick.do === "sale" ? "record_sale" : "add_stock", items };
+  } else if (open?.command.do === "ask") command ??= fillGap(open.command, input.text, products);
   command ??= await interpret(db, business, input.text, products);
+  // In an empty shop, almost everything else has to wait until there is something to sell.
+  if (!products.length && NEEDS_PRODUCTS.has(command.intent)) return setup({}, [], false, say.setupStart());
 
   const outcome = await prepare(db, business, say, command, products);
   if ("answer" in outcome) {
     // A question in the middle of a sale should not lose the sale.
-    return open && open.command.do !== "ask"
+    return open && waitsForYes(open.command)
       ? { ...outcome.answer, text: outcome.answer.text + say.stillWaiting(), kind: "question", confirmId: open.id, expectsAnswer: true }
       : outcome.answer;
   }
 
   const { plan, question, sure } = outcome;
-  const direct = plan.do !== "ask" && plan.do !== "send" && plan.do !== "undo" && !business.settings.confirm && sure;
+  const direct = waitsForYes(plan) && plan.do !== "send" && plan.do !== "undo" && !business.settings.confirm && sure;
   const asked: AssistantReply = {
-    text: (open && open.command.do !== "ask" ? say.dropped() : "") + question.text,
+    text: (open && waitsForYes(open.command) ? say.dropped() : "") + question.text,
     kind: "question",
     options: question.options,
     expectsAnswer: true,
@@ -81,8 +115,11 @@ export async function respond(
   return direct ? settle(db, business, say, action.open, "yes") : withId(action.open);
 }
 
+/** Some open actions wait for a missing detail. The others wait for a yes or a no. */
+const waitsForYes = (plan: Plan) => plan.do !== "ask" && plan.do !== "setup";
+
 const withId = (open: OpenAction): AssistantReply =>
-  open.command.do === "ask" ? open.question : { ...open.question, confirmId: open.id };
+  !waitsForYes(open.command) ? open.question : { ...open.question, confirmId: open.id };
 
 async function findOpen(db: Queryable, businessId: string, id?: string): Promise<OpenAction | null> {
   const rows = await db.query<OpenAction>(
@@ -97,7 +134,7 @@ async function findOpen(db: Queryable, businessId: string, id?: string): Promise
 
 async function justSaved(db: Queryable, businessId: string, id?: string): Promise<boolean> {
   const rows = await db.query(
-    `select id from actions where business_id = $1 and status = 'done' and command->>'do' <> 'ask'
+    `select id from actions where business_id = $1 and status = 'done' and command->>'do' not in ('ask', 'setup')
        and case when $2::uuid is null then settled_at > now() - interval '1 minute' else id = $2::uuid end limit 1`,
     [businessId, id ?? null],
   );
@@ -134,6 +171,39 @@ async function openAction(db: Database, businessId: string, plan: Plan, question
     return { fresh: false, open: old!, status: old!.status };
   });
 }
+
+/** Asks for the next missing detail of a product. Once it has them all, it reads the product back like any other change. */
+async function askNext(
+  db: Database,
+  business: Business,
+  say: Speaker,
+  { draft, queue, added, before = "", requestId }: { draft: Partial<Goods>; queue: Goods[]; added: boolean; before?: string; requestId?: string },
+): Promise<AssistantReply> {
+  const names = new Set((await shop.listProducts(db, business.id)).map((p) => p.name.toLowerCase()));
+  let text = before;
+  while (draft.name && names.has(draft.name.toLowerCase())) {
+    text += say.setupHas(draft.name);
+    [draft = {}, ...queue] = queue;
+  }
+  const { name, unit = "piece", priceCents, stock } = draft;
+  const ready = name !== undefined && priceCents !== undefined && stock !== undefined;
+  if (ready && !(priceCents > 0 && priceCents <= MAX_CENTS && stock >= 0 && stock <= MAX_QUANTITY)) {
+    return askNext(db, business, say, { draft: { name, unit: draft.unit }, queue, added, before: say.badNumber() + " ", requestId });
+  }
+  const step: SetupStep = name === undefined ? "name" : priceCents === undefined ? "price" : "stock";
+  const plan: Plan = ready
+    ? { do: "product", name, unit, priceCents, stock: Math.round(stock * 1000) / 1000, setup: queue }
+    : { do: "setup", step, draft, queue, added };
+  text += ready ? say.askProduct(name, unit, priceCents, stock) : say.askSetup(step, draft, !added);
+  const options = ready ? undefined : [step === "name" ? say.finished() : say.skip()];
+  const action = await openAction(db, business.id, plan, { text, kind: "question", options, expectsAnswer: true }, requestId);
+  if (action.status !== "pending") return reply(say.alreadySaved());
+  return ready && action.fresh && !business.settings.confirm ? settle(db, business, say, action.open, "yes") : withId(action.open);
+}
+
+const NEEDS_PRODUCTS = new Set<Command["intent"]>([
+  "record_sale", "add_stock", "set_stock", "set_price", "check_stock", "check_price", "low_stock", "unknown",
+]);
 
 /** Uses a short answer such as "brown sugar" or "three" to complete the earlier request. */
 function fillGap(gap: Extract<Plan, { do: "ask" }>, text: string, products: Product[]): Command | null {
@@ -195,7 +265,12 @@ async function prepare(
         return {
           stop: {
             plan: { do: "ask", need: "quantity", index, options: [], command },
-            question: { text: say.askQuantity(found.product) },
+            question: {
+              text: say.askQuantity(found.product),
+              options: command.intent === "record_sale"
+                ? ["1", "2", "3", "5"].filter((n) => Number(n) <= found.product.stock)
+                : ["5", "10", "20", "50"],
+            },
             sure: true,
           } satisfies Outcome,
         };
@@ -296,6 +371,8 @@ async function prepare(
       return answer(say.low(products.filter((p) => p.stock <= p.lowStockAt)));
     case "sales_summary":
       return answer(say.sales(await shop.getReport(db, business, command.period)));
+    case "today":
+      return answer(say.today(await shop.getReport(db, business, "today"), await countWaiting(db, business.id)));
     case "best_sellers":
       return answer(say.best(await shop.getReport(db, business, command.period)));
     case "report":
@@ -322,9 +399,14 @@ async function settle(
   decision: "yes" | "no",
 ): Promise<AssistantReply> {
   const plan = open.command;
-  if (plan.do === "ask") return reply(say.nothingWaiting());
+  if (plan.do === "ask" || plan.do === "setup") return reply(say.nothingWaiting());
+  const nextProduct = async (before: string, kind: ReplyKind): Promise<AssistantReply> => {
+    const [draft = {}, ...queue] = (plan.do === "product" && plan.setup) || [];
+    return { ...(await askNext(db, business, say, { draft, queue, added: true, before })), kind };
+  };
   if (decision === "no") {
     await close(db, open.id, "cancelled");
+    if (plan.do === "product" && plan.setup) return nextProduct(say.setupNotSaved(), "question");
     return reply(plan.do === "send" ? say.keptMessage() : say.cancelled());
   }
   if (plan.do === "send") {
@@ -334,11 +416,12 @@ async function settle(
     return reply(result === "failed" ? say.sendFailed() : say.changed(), "problem");
   }
   try {
-    return await db.transaction(async (tx) => {
+    const saved = await db.transaction(async (tx) => {
       // Closing the action is part of the same transaction, so it is saved once or not at all.
       if (!(await close(tx, open.id, "done"))) return reply(say.alreadySaved());
       return reply(await carryOut(tx, business, say, plan, open.id), "saved");
     });
+    return saved.kind === "saved" && plan.do === "product" && plan.setup ? nextProduct(saved.text + " ", "saved") : saved;
   } catch (error) {
     if (!(error instanceof ShopError)) throw error;
     await close(db, open.id, "cancelled");
@@ -353,7 +436,7 @@ async function carryOut(
   tx: Queryable,
   business: Business,
   say: Speaker,
-  plan: Exclude<Plan, { do: "ask" | "send" }>,
+  plan: Exclude<Plan, { do: "ask" | "setup" | "send" }>,
   actionId: string,
 ): Promise<string> {
   const id = business.id;

@@ -1,4 +1,5 @@
-import { amountOf, amountOfProduct, unitName } from "./language/units";
+import type { Goods, SetupStep } from "./language/setup";
+import { amountOf, amountOfProduct, howMany, unitName } from "./language/units";
 import type { HistoryEntry, Report } from "./shop";
 import type { Lang, Period, Product } from "./types";
 
@@ -87,7 +88,38 @@ export function speaker(lang: Lang, currency: string) {
     askWhich: (heard: string, names: string[]) =>
       en ? `Which ${heard} do you mean: ${either(names, lang)}?` : `Unamaanisha ${heard} ipi: ${either(names, lang)}?`,
     askQuantity: (p: Product) =>
-      en ? `How many ${amountOf(2, p.unit, lang).slice(2)} of ${p.name}?` : `${amountOf(2, p.unit, lang).replace(/ 2$/, "")} ngapi za ${p.name}?`,
+      `${howMany(p.unit, p.name, lang)}?`,
+
+    // Setting up the shop, one short question at a time
+    askSetup: (step: SetupStep, draft: Partial<Goods>, first: boolean) => {
+      const { name = "", unit } = draft;
+      if (step === "name") {
+        if (!first) return en ? "What else do you sell?" : "Unauza nini kingine?";
+        return en ? "What do you sell? You can name one product, or several." : "Unauza nini? Unaweza kutaja bidhaa moja, au kadhaa.";
+      }
+      if (step === "price") {
+        if (unit) return en ? `How much is one ${unitName(unit, lang)} of ${name}?` : `${name} ni shilingi ngapi kwa ${unitName(unit, lang)}?`;
+        return en
+          ? `How much is ${name}? For example, 160 shillings per packet.`
+          : `${name} ni bei gani? Kwa mfano, shilingi 160 kwa pakiti.`;
+      }
+      if (!unit) return en ? `How many do you have of ${name}? For example, 20 packets.` : `Una ${name} kiasi gani? Kwa mfano, pakiti 20.`;
+      const question = howMany(unit, name, lang);
+      return en ? `${question} do you have now?` : `Una ${question[0]!.toLowerCase()}${question.slice(1)} sasa?`;
+    },
+    setupUnclear: () => (en ? "I did not catch that. " : "Sijaelewa. "),
+    setupStart: () => (en ? "Let us set up your shop. " : "Tuandae duka lako. "),
+    setupSkipped: () => (en ? "Skipped. " : "Nimeiruka. "),
+    setupNotSaved: () => (en ? "I did not save it. " : "Sijaihifadhi. "),
+    setupHas: (name: string) => (en ? `You already have ${name}. ` : `Tayari una ${name}. `),
+    setupDone: (count: number) =>
+      !count
+        ? en ? 'Nothing was added. When you are ready, say "Set up my shop".' : 'Hakuna kilichoongezwa. Ukiwa tayari, sema "Niandalie duka".'
+        : en
+          ? `Your shop is ready, with ${count} ${count === 1 ? "product" : "products"}. When you sell something, just tell me.`
+          : `Duka lako liko tayari. Idadi ya bidhaa ni ${count}. Ukiuza kitu, niambie tu.`,
+    finished: () => (en ? "Finished" : "Nimemaliza"),
+    skip: () => (en ? "Skip" : "Ruka"),
 
     // Saved
     savedSale: (lines: SaleLine[], total: number, low: Product[]) =>
@@ -109,6 +141,20 @@ export function speaker(lang: Lang, currency: string) {
     keptMessage: () => (en ? "I did not send it. The message is still waiting." : "Sijatuma. Ujumbe bado unasubiri."),
 
     // Answers
+    today: (r: Report, waiting: number) => {
+      const sold = !r.saleCount
+        ? en ? "You have not recorded a sale today." : "Hujarekodi mauzo leo."
+        : en
+          ? `You have sold ${m(r.salesCents)} today, from ${r.saleCount} ${r.saleCount === 1 ? "sale" : "sales"}.`
+          : `Umeuza ${m(r.salesCents)} leo. Idadi ya mauzo ni ${r.saleCount}.`;
+      const low = lowNote(r.low) || (r.stock.length ? (en ? " Nothing is running low." : " Hakuna bidhaa inayokaribia kuisha.") : "");
+      const messages = !waiting
+        ? en ? " No customers are waiting." : " Hakuna mteja anayesubiri."
+        : en
+          ? ` ${waiting} ${waiting === 1 ? "customer is" : "customers are"} waiting for an answer.`
+          : waiting === 1 ? " Mteja 1 anasubiri jibu." : ` Wateja ${waiting} wanasubiri jibu.`;
+      return sold + low + messages;
+    },
     stock: (p: Product) =>
       p.stock <= 0
         ? en ? `You have no ${p.name} left.` : `Huna ${p.name} iliyobaki.`

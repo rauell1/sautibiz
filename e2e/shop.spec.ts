@@ -45,10 +45,82 @@ test("on a phone, the answer buttons and the menu are in reach without scrolling
   await expect(yes).toBeVisible();
   // Compared without Playwright's own scrolling, which would hide the problem.
   await expect.poll(async () => {
-    const [button, bar] = [await yes.boundingBox(), await menu.boundingBox()];
-    return button!.y >= 0 && button!.y + button!.height <= bar!.y;
+    const [button, speak, bar] = [await yes.boundingBox(), await page.getByRole("button", { name: "Press and speak" }).boundingBox(), await menu.boundingBox()];
+    return button!.y >= 0 && button!.y + button!.height <= speak!.y && speak!.y + speak!.height <= bar!.y + 1;
   }).toBe(true);
   await expect(page.getByLabel("Or type it")).toBeFocused();
+});
+
+test("a new owner sets up the shop by speaking", async ({ page }) => {
+  await fakeSpeech(page);
+  await page.goto("/signup");
+  await page.getByLabel("Shop name").fill("Njeri Shop");
+  await page.getByLabel("Your name").fill("Njeri");
+  await page.getByLabel("Phone number or email").fill(`${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("three plain words");
+  await page.getByRole("button", { name: "Create shop" }).click();
+  await page.waitForURL("**/app");
+  await expectAccessible(page);
+  const reply = page.getByRole("region", { name: "Reply" });
+  await page.getByRole("button", { name: "Set up by speaking" }).click();
+  // One press starts it. After that the app listens for each answer by itself.
+  const turns: [string, string][] = [
+    ["What do you sell?", "sugar and bread"],
+    ["How much is Sugar?", "160 shillings per packet"],
+    ["How many packets of Sugar", "twenty"],
+    ["Shall I save it?", "yes"],
+    ["How much is Bread?", "skip"],
+    ["What else do you sell?", "finished"],
+  ];
+  for (const [index, [question, said]] of turns.entries()) {
+    await expect(reply).toContainText(question);
+    await expect.poll(() => listening(page)).toBe(index + 1);
+    await hear(page, said);
+  }
+  await expect(reply).toContainText("Your shop is ready, with 1 product.");
+});
+
+test("the yellow button works on other pages, and the page updates", async ({ page }) => {
+  await fakeSpeech(page);
+  await openPracticeShop(page);
+  const speak = page.getByRole("button", { name: "Press and speak" });
+  const end = async () => { const box = await speak.boundingBox(); return Math.round(box!.y + box!.height); };
+  const onTalk = await end();
+  await page.getByRole("link", { name: "Stock", exact: true }).click();
+  await page.waitForURL("**/app/stock");
+  await expect.poll(end).toBe(onTalk);
+  await expect(speak).toHaveCSS("background-color", "rgb(255, 198, 26)");
+
+  const soap = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Soap" }) });
+  await expect(soap).toContainText("3 bars");
+  await soap.getByRole("button", { name: /^Sold ?: Soap$/ }).click();
+  const dock = page.getByRole("region", { name: "Talk to your shop" });
+  await expect(dock).toContainText("How many bars of Soap?");
+  await expectAccessible(page);
+  await dock.getByRole("button", { name: "1", exact: true }).click();
+  await dock.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(dock).toContainText("Your sale has been recorded.");
+  await expect(soap).toContainText("2 bars");
+  await page.keyboard.press("Escape");
+  await expect(dock.getByRole("button", { name: "Close" })).toHaveCount(0);
+  await expect(speak).toBeFocused();
+
+  await speak.click();
+  await hear(page, "What is running low?");
+  await expect(dock).toContainText("You need to restock");
+  // The conversation goes along to the Talk page.
+  await page.getByRole("link", { name: "Talk", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Reply" })).toContainText("You need to restock");
+});
+
+test("the day at a glance leads to each page and can be heard", async ({ page }) => {
+  await openPracticeShop(page);
+  await expect(page.getByRole("link", { name: /^Sold today/ })).toContainText("KES 4,500");
+  await expect(page.getByRole("link", { name: /^Running low/ })).toContainText("Milk and Soap");
+  await page.getByRole("button", { name: "Hear how today is going" }).click();
+  await expect(page.getByRole("region", { name: "Reply" })).toContainText("2 customers are waiting for an answer.");
+  await page.getByRole("link", { name: /^Customers waiting/ }).click();
+  await page.waitForURL("**/app/messages");
 });
 
 test("the pages before sign in work in Kiswahili", async ({ page }) => {
@@ -76,7 +148,9 @@ test("a new owner signs up, adds a product and undoes a sale", async ({ page }) 
   await page.getByLabel("Password").fill("three plain words");
   await page.getByLabel("I use a screen reader").check();
   await page.getByRole("button", { name: "Create shop" }).click();
-  await page.waitForURL("**/app/stock");
+  await page.waitForURL("**/app");
+  await expect(page.getByRole("heading", { name: "Set up your shop" })).toBeVisible();
+  await page.getByRole("link", { name: "Type the products instead" }).click();
   await page.getByLabel("Product name").fill("Soap");
   await page.getByLabel("Selling price").fill("abc");
   await page.getByLabel("In stock").fill("10");
