@@ -4,6 +4,7 @@ import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-800.css";
 import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./globals.css";
+import { installScript } from "@/components/install-script";
 import { currentBusiness } from "@/lib/session";
 import { defaultSettings } from "@/lib/types";
 import { SITE_URL } from "@/lib/site";
@@ -23,6 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={settings.language} data-theme={settings.theme} data-size={settings.textSize}>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: installScript }} />
         <a className="skip" href="#main">{ui(settings.language).skip}</a>
         {children}
       </body>

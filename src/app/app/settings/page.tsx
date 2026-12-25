@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { signOutAction } from "../../actions";
 import { AccountSettings } from "@/components/account-settings";
+import { Install } from "@/components/install";
 import { SettingsForm } from "@/components/settings-form";
 import { requireBusiness } from "@/lib/session";
 import { ui } from "@/lib/ui";
@@ -14,6 +15,7 @@ export default async function SettingsPage() {
     <div className="narrow stack">
       <h1>{t.settings}</h1>
       <SettingsForm t={t} settings={settings} />
+      <Install lang={settings.language} rate={settings.rate} id="install" className="panel"><h2>{t.installTitle}</h2></Install>
       <section className="panel">
         <h2>{t.download}</h2>
         <p>{t.downloadHint}</p>
