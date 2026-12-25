@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { removeProductAction } from "../../actions";
 import { ConfirmButton } from "@/components/forms";
+import { AskButton, QuickButtons } from "@/components/talk";
 import { ProductForm } from "@/components/product-form";
 import { getDb } from "@/lib/db";
 import { amountOf, unitName, UNITS } from "@/lib/language/units";
@@ -24,10 +25,13 @@ export default async function StockPage() {
     <div className="stack">
       <h1>{t.stock}</h1>
       {!products.length && <p>{t.noProducts}</p>}
+      <div className="adders">
+      <AskButton text={t.setupAsk} className="primary" byVoice>{t.addBySpeaking}</AskButton>
       <details open={!products.length} className="add">
         <summary className="button">{t.addProduct}</summary>
         <div className="panel"><ProductForm t={t} units={units} /></div>
       </details>
+      </div>
       <ul className="lines goods">
         {products.map((p) => (
           <li key={p.id}>
@@ -39,6 +43,7 @@ export default async function StockPage() {
               <p className="amount">{amountOf(p.stock, p.unit, language)}</p>
               {isLow(p) && <p className="tag">{p.stock <= 0 ? t.out : t.low}</p>}
             </div>
+            <QuickButtons id={p.id} name={p.name} inStock={p.stock > 0} />
             <details>
               <summary>{fill(t.edit, { name: p.name })}</summary>
               <ProductForm t={t} units={units} product={p} />

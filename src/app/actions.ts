@@ -47,7 +47,7 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
     return { errors: { login: t.taken }, values: typed(form) };
   }
   await signIn(business.id);
-  redirect("/app/stock");
+  redirect("/app");
 }
 
 function validLogin(login: string): boolean {

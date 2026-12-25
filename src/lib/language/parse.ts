@@ -7,9 +7,9 @@ import { unitFromWord } from "./units";
  * the app falls back to when no AI is configured or cannot be reached.
  */
 
-const MONEY = new Set(["shillings", "shilling", "bob", "ksh", "kes", "sh", "kshs", "shs", "shilingi", "sarafu"]);
-const JOINERS = new Set(["and", "na", "plus", "pamoja", "pia", ","]);
-const FILLER = new Set([
+export const MONEY = new Set(["shillings", "shilling", "bob", "ksh", "kes", "sh", "kshs", "shs", "shilingi", "sarafu"]);
+export const JOINERS = new Set(["and", "na", "plus", "pamoja", "pia", ","]);
+export const FILLER = new Set([
   "i", "have", "has", "we", "just", "today", "leo", "please", "tafadhali", "now", "sasa", "the", "of", "a", "an", "za",
   "ya", "la", "wa", "cha", "vya", "to", "stock", "my", "some", "more", "new", "mpya", "ni", "it", "that", "me",
   "zangu", "yangu", "wangu", "in", "were", "was", "is", "are", "left", "remaining", "there", "still", "do",

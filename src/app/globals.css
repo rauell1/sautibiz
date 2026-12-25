@@ -133,9 +133,11 @@ fieldset + fieldset, .check + fieldset { margin-top: 1.25rem; }
 
 /* Header */
 .bar { background: var(--surface); border-bottom: 1px solid var(--hair); }
-.bar .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; width: min(68rem, 100%); margin-inline: auto; padding: 0.35rem 1rem; }
+.bar .inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(0.4rem, 2vw, 1.5rem); width: min(68rem, 100%); margin-inline: auto; padding: 0.35rem 1rem; }
 .brand { flex: 1 1 auto; max-width: none; font-weight: 800; font-size: 1.2rem; margin: 0; }
 .brand a { display: inline-flex; align-items: center; min-height: 3rem; color: inherit; text-decoration: none; }
+.brand a { gap: 0.55rem; }
+.logo { width: 2.1rem; height: 2.1rem; flex: none; }
 .brand a:hover { text-decoration: underline; }
 .top-links { display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
 .top-links a, .menu a {
@@ -242,6 +244,8 @@ fieldset + fieldset, .check + fieldset { margin-top: 1.25rem; }
 @media (min-width: 56rem) { .columns { grid-template-columns: 1fr 1fr; align-items: start; } }
 .add > summary { list-style: none; text-decoration: none; }
 .add > summary::-webkit-details-marker { display: none; }
+.adders { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; }
+.add[open] { flex-basis: 100%; }
 .add > .panel { margin-top: 0.75rem; }
 .lines h2, .lines h3 { margin: 0; }
 .lines p { margin: 0; }
@@ -284,4 +288,53 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   :is([data-size="large"], [data-size="largest"]) :is(.goods, .entries) > li { grid-template-columns: 1fr; }
   :is([data-size="large"], [data-size="largest"]) .goods .left { text-align: left; }
   :is([data-size="large"], [data-size="largest"]) .reply { display: block; }
+}
+
+/* Today at a glance */
+.today a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 3rem; padding: 0.4rem 1rem; color: var(--ink); text-decoration: none; }
+.today a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.today > li { padding: 0; }
+.today strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.hear { margin-top: 0.75rem; }
+
+/* Quick actions on the stock page */
+.quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.5rem; }
+.quick button { flex: 1 1 6.5rem; padding-inline: 0.5rem; max-width: 14rem; }
+.answers[data-short] button { flex: 1 1 3rem; padding-inline: 0.5rem; min-width: 0; }
+
+/*
+ * The yellow button on the other pages. On a phone it lies across the bottom,
+ * right above the menu, and the larger one on the Talk page ends at the same
+ * place, so a thumb finds it without looking.
+ */
+.dock { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 6; display: flex; flex-direction: column-reverse; width: min(26rem, 100% - 3rem); }
+.dock .speak { flex-direction: row; gap: 0.5rem; min-height: 4.25rem; padding: 0.4rem 1rem; font-size: 1.25rem; }
+.dock .speak svg { width: 2.6rem; height: 2.6rem; }
+.dock .speak .label { padding: 0.3rem 0.6rem; }
+.sheet-up { position: relative; margin-bottom: 0.5rem; padding: 1.1rem; max-height: min(34rem, 70vh); overflow-y: auto; background: var(--surface); border: 2px solid var(--action); border-radius: var(--radius); }
+.sheet-up > * + * { margin-top: 0.9rem; }
+.sheet-up .close { float: right; min-height: 3rem; margin: -0.6rem 0 0 0.75rem; }
+.sheet-up .answer { border: 0; }
+.app .wrap { padding-bottom: 8rem; }
+
+@media (max-width: 48em) and (min-height: 32em) {
+  .app { --menu: 0rem; --height: clamp(4rem, 14vh, 6rem); padding-bottom: var(--height); }
+  html:not([data-size="large"], [data-size="largest"]) .app { --menu: calc(4rem + 1px + env(safe-area-inset-bottom)); padding-bottom: 4.5rem; }
+  html:not([data-size="large"], [data-size="largest"]) .app:has(.talk) { --height: 21vh; padding-bottom: calc(4.5rem + 16vh); }
+  html:has(.app) { scroll-padding-bottom: 7.5rem; }
+  html:not([data-size="large"], [data-size="largest"]):has(.talk) { scroll-padding-bottom: calc(5rem + 21vh); }
+  .app .wrap { padding-bottom: 7rem; }
+  .app:has(.talk) .wrap { padding-bottom: 2.5rem; }
+  .dock { inset: auto 0 var(--menu); width: auto; }
+  .app .speak { border-width: 0.2rem 0; border-radius: 0; }
+  .talk .speak { position: fixed; inset: auto 0 var(--menu); z-index: 4; min-height: 0; height: var(--height); margin: 0; padding: 0.5rem; }
+  :is([data-size="large"], [data-size="largest"]) .speak { flex-direction: row; gap: 0.5rem; font-size: 1.2rem; }
+  :is([data-size="large"], [data-size="largest"]) .speak svg { width: 2.2rem; height: 2.2rem; }
+  .talk .speak:focus-visible, .dock .speak:focus-visible { outline-offset: -0.45rem; outline-color: var(--on-speak); }
+  .speak[data-state="listening"]:focus-visible { outline-color: var(--speak); }
+  .sheet-up { margin: 0; max-height: 58vh; border-width: 2px 0 0; border-radius: 0; }
+}
+/* On a very short screen nothing stays fixed, so the page is never covered. */
+@media (max-height: 31.99em) {
+  .dock { position: static; width: auto; margin: 0.75rem 1rem 0; }
 }

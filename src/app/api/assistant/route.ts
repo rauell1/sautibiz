@@ -10,6 +10,8 @@ const Body = z.object({
   text: z.string().trim().min(1).max(500),
   requestId: z.uuid().optional(),
   actionId: z.uuid().optional(),
+  /** A button on the stock page: sell or add one product, with the quantity still to be asked. */
+  quick: z.object({ do: z.enum(["sale", "stock"]), productId: z.uuid() }).optional(),
 });
 
 export async function POST(request: Request) {

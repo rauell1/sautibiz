@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "./logo";
 import { front } from "@/lib/ui";
 import type { Lang } from "@/lib/types";
 
@@ -14,7 +15,7 @@ export function PublicShell({ lang, path, narrow, children }: { lang: Lang; path
     <div lang={lang}>
       <header className="bar">
         <div className="inner">
-          <p className="brand"><Link href={withLang("/", lang)}>SautiBiz</Link></p>
+          <p className="brand"><Link href={withLang("/", lang)}><Logo />SautiBiz</Link></p>
           <nav aria-label={t.account} className="top-links">
             <Link href={withLang(path, other)} lang={other} hrefLang={other}>{other === "sw" ? "Kiswahili" : "English"}</Link>
             {path !== "/login" && <Link href={withLang("/login", lang)}>{t.signIn}</Link>}

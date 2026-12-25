@@ -1,213 +1,159 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { AssistantReply, Settings } from "@/lib/types";
-import type { UiText } from "@/lib/ui";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useAssistant } from "./assistant";
 import { Icon } from "./icon";
-import { canSpeak, createRecognition, speak, stopSpeaking, tone, type Recognition } from "./voice";
 
-type State = "idle" | "listening" | "thinking" | "speaking";
-interface Turn { id: number; said: string; reply: AssistantReply }
+export function SpeakButton() {
+  const { t, state, press, button } = useAssistant();
+  return (
+    <button ref={button} type="button" className="speak" data-state={state} onClick={press} aria-disabled={state === "thinking"}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="24" y="8" width="16" height="28" rx="8" fill="currentColor" />
+        <path d="M15 30a17 17 0 0 0 34 0M32 47v9" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+      <span className="label">{state === "listening" ? t.listening : state === "thinking" ? t.thinking : t.press}</span>
+    </button>
+  );
+}
 
-const problem = (text: string): AssistantReply => ({ text, kind: "problem", expectsAnswer: false });
+/** What was heard, the reply, and the buttons that answer it. */
+function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
+  const { t, turns, state, silent, answer, repeat, hush } = useAssistant();
+  const latest = turns[0];
+  const current = latest?.reply;
+  return (
+    <>
+      {latest && <p className="quiet">{t.you}: {latest.said}</p>}
+      <div className="reply" aria-live={live} aria-atomic={live && "true"}>
+        {current?.kind === "saved" && <Icon name="done" />}
+        {current?.kind === "problem" && <Icon name="problem" />}
+        <p key={latest?.id ?? 0}>{current?.text ?? empty}</p>
+      </div>
+      {current?.confirmId && (
+        <div className="row answers">
+          <button type="button" className="primary" onClick={() => answer(t.yes, current.confirmId)}>{t.yes}</button>
+          <button type="button" onClick={() => answer(t.no, current.confirmId)}>{t.no}</button>
+        </div>
+      )}
+      {current?.options && (
+        <div className="row answers" data-short={current.options.every((o) => o.length < 4) || undefined}>
+          {current.options.map((option) => <button type="button" key={option} onClick={() => answer(option)}>{option}</button>)}
+        </div>
+      )}
+      {!silent && current && (
+        <button type="button" className="plain" onClick={state === "speaking" ? hush : repeat}>
+          {state === "speaking" ? t.stopSpeaking : t.repeat}
+        </button>
+      )}
+    </>
+  );
+}
 
-export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings; greeting: string }) {
-  const router = useRouter();
-  const [state, setState] = useState<State>("idle");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [hearing, setHearing] = useState("");
-  const [notice, setNotice] = useState("");
-  const [silent, setSilent] = useState(!settings.speak);
-  const recognition = useRef<Recognition | null>(null);
-  const busy = useRef(false);
-  const count = useRef(0);
-  const field = useRef<HTMLInputElement>(null);
+function TypeForm() {
+  const { t, field, state, ask } = useAssistant();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const input = field.current!;
+        if (state === "thinking") return;
+        void ask(input.value);
+        input.value = "";
+      }}
+    >
+      <div className="field">
+        <label htmlFor="typed">{t.typeLabel}</label>
+        <div className="type">
+          <input id="typed" ref={field} maxLength={500} autoComplete="off" enterKeyHint="send" />
+          <button className="primary">{t.send}</button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+/** The yellow button on every page except Talk, which has its own larger one. Replies open above it. */
+export function Dock() {
+  const { t, turns, hearing, notice, silent, open, dismiss, state, button } = useAssistant();
+  const path = usePathname();
+  const sheet = useRef<HTMLDivElement>(null);
+  // A new reply is read from its beginning.
+  useEffect(() => { sheet.current?.scrollTo(0, 0); }, [turns]);
+  if (path === "/app") return null;
+  const close = () => {
+    dismiss();
+    button.current?.focus();
+  };
+  const showing = open && (turns.length > 0 || hearing || notice || state === "thinking");
+  return (
+    <section className="dock" aria-label={t.talkTitle} onKeyDown={(e) => { if (e.key === "Escape" && open) close(); }}>
+      {/* When replies are spoken aloud, announcing them as well would make two voices talk at once. */}
+      <p className="sr" aria-live="polite" aria-atomic="true">{open && silent && turns[0] ? <span key={turns[0].id}>{turns[0].reply.text}</span> : ""}</p>
+      <p className="sr" role="alert">{open ? notice : ""}</p>
+      <SpeakButton />
+      {showing && (
+        <div ref={sheet} className="sheet-up">
+          <button type="button" className="plain close" onClick={close}>{t.closeReply}</button>
+          <div className="answer" data-kind={turns[0]?.reply.kind}>
+            {hearing ? <p className="reply" aria-hidden="true">{hearing}</p> : turns.length > 0 && <Reply />}
+          </div>
+          {notice && <p aria-hidden="true">{notice}</p>}
+          <TypeForm />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Talk({ greeting, today, isNew }: { greeting: string; today: ReactNode; isNew: boolean }) {
+  const { t, turns, hearing, notice, silent, ask } = useAssistant();
   const answer = useRef<HTMLElement>(null);
-  const listenRef = useRef<() => void>(() => {});
-  const { language, rate, handsFree } = settings;
-
-  const say = useCallback(
-    (reply: AssistantReply, byVoice: boolean) => {
-      const next = () => {
-        setState("idle");
-        if (byVoice && (reply.expectsAnswer || handsFree)) listenRef.current();
-      };
-      if (!settings.speak) return next();
-      setState("speaking");
-      speak(reply.text, language, rate, next);
-    },
-    [handsFree, language, rate, settings.speak],
-  );
-
-  const ask = useCallback(
-    async (text: string, { actionId, byVoice = false }: { actionId?: string; byVoice?: boolean } = {}) => {
-      if (!text.trim() || busy.current) return;
-      busy.current = true;
-      stopSpeaking();
-      setNotice("");
-      setHearing("");
-      setState("thinking");
-      // The same request id on a second try means the server cannot save it twice.
-      const body = JSON.stringify({ text: text.trim(), actionId, requestId: crypto.randomUUID?.() });
-      const post = () => fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-      let reply: AssistantReply;
-      try {
-        const response = await post().catch(post);
-        reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
-      } catch {
-        reply = problem(t.offline);
-      }
-      busy.current = false;
-      count.current += 1;
-      setTurns((all) => [{ id: count.current, said: text.trim(), reply }, ...all].slice(0, 30));
-      say(reply, byVoice);
-      // Keeps the number of waiting messages in the menu right.
-      if (reply.kind === "saved") router.refresh();
-    },
-    [router, say, t],
-  );
-
-  const listen = useCallback(() => {
-    stopSpeaking();
-    const r = createRecognition(language);
-    if (!r) {
-      setNotice(t.noMic);
-      field.current?.focus();
-      return;
-    }
-    recognition.current?.abort();
-    recognition.current = r;
-    let heard = "";
-    let failed = "";
-    r.onresult = (event) => {
-      heard = Array.from(event.results).map((result) => result[0].transcript).join(" ");
-      setHearing(heard);
-    };
-    r.onerror = (event) => { failed = event.error; };
-    r.onend = () => {
-      if (recognition.current !== r) return;
-      recognition.current = null;
-      tone("stop");
-      if (heard.trim()) return void ask(heard, { byVoice: true });
-      setState("idle");
-      if (failed === "not-allowed" || failed === "service-not-allowed") setNotice(t.micBlocked);
-      else if (failed === "network") setNotice(t.voiceOffline);
-      else if (failed !== "aborted") setNotice(t.notHeard);
-    };
-    setNotice("");
-    setHearing("");
-    tone("start");
-    try {
-      r.start();
-      setState("listening");
-    } catch {
-      recognition.current = null;
-      setState("idle");
-      setNotice(t.micBlocked);
-    }
-  }, [ask, language, t]);
+  const [latest, ...earlier] = turns;
 
   // On a small screen the Yes and No buttons could otherwise land below the fold. Focus does not move.
-  useEffect(() => { if (turns.length) answer.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
-
-  useEffect(() => { listenRef.current = listen; }, [listen]);
-
   useEffect(() => {
-    if (!createRecognition(language)) setNotice(t.noMic);
-    const check = () => {
-      const missing = settings.speak && !canSpeak(language);
-      setSilent(!settings.speak || missing);
-      setNotice((now) => (missing ? now || t.noVoice : now === t.noVoice ? "" : now));
-    };
-    check();
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.addEventListener("voiceschanged", check);
-    return () => speechSynthesis.removeEventListener("voiceschanged", check);
-  }, [language, settings.speak, t]);
+    const panel = answer.current;
+    if (!latest || !panel) return;
+    // With large text a reply can be longer than the screen. Then it is shown from its beginning.
+    panel.scrollIntoView({ block: panel.offsetHeight > window.innerHeight * 0.6 ? "start" : "nearest" });
+  }, [latest]);
 
-  useEffect(() => () => {
-    const active = recognition.current;
-    recognition.current = null;
-    active?.abort();
-    stopSpeaking();
-  }, []);
-
-  const press = () => {
-    if (state === "listening") recognition.current?.stop();
-    else if (state !== "thinking") listen();
-  };
-
-  const [latest, ...earlier] = turns;
-  const current = latest?.reply;
+  const welcome = isNew && !latest;
   return (
     <div className="talk">
       <div className="stack">
-        <h1>{t.talkTitle}</h1>
-        <button type="button" className="speak" data-state={state} onClick={press} aria-disabled={state === "thinking"}>
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <rect x="24" y="8" width="16" height="28" rx="8" fill="currentColor" />
-            <path d="M15 30a17 17 0 0 0 34 0M32 47v9" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-          </svg>
-          <span className="label">{state === "listening" ? t.listening : state === "thinking" ? t.thinking : t.press}</span>
-        </button>
+        <h1>{welcome ? t.newTitle : t.talkTitle}</h1>
+        <SpeakButton />
         {hearing && <p className="heard" aria-hidden="true">{hearing}</p>}
         <p role="alert" className={notice ? "" : "sr"}>{notice}</p>
 
-        <section ref={answer} className="panel answer" data-kind={current?.kind} aria-label={t.latest}>
-          {latest && <p className="quiet">{t.you}: {latest.said}</p>}
-          {/* When replies are spoken aloud, announcing them as well would make two voices talk at once. */}
-          <div className="reply" aria-live={silent ? "polite" : "off"} aria-atomic="true">
-            {current?.kind === "saved" && <Icon name="done" />}
-            {current?.kind === "problem" && <Icon name="problem" />}
-            <p key={latest?.id ?? 0}>{current?.text ?? greeting}</p>
-          </div>
-          {current?.confirmId && (
-            <div className="row answers">
-              <button type="button" className="primary" onClick={() => ask(t.yes, { actionId: current.confirmId })}>{t.yes}</button>
-              <button type="button" onClick={() => ask(t.no, { actionId: current.confirmId })}>{t.no}</button>
+        <section ref={answer} className="panel answer" data-kind={latest?.reply.kind} aria-label={t.latest}>
+          <Reply empty={isNew ? t.newHint : greeting} live={silent ? "polite" : "off"} />
+          {welcome && (
+            <div className="row">
+              <button type="button" className="primary big" onClick={() => ask(t.setupAsk, { byVoice: !silent })}>{t.newStart}</button>
+              <Link className="button plain" href="/app/stock">{t.newTyping}</Link>
             </div>
-          )}
-          {current?.options && (
-            <div className="row answers">
-              {current.options.map((option) => <button type="button" key={option} onClick={() => ask(option)}>{option}</button>)}
-            </div>
-          )}
-          {!silent && current && (
-            state === "speaking"
-              ? <button type="button" className="plain" onClick={() => { stopSpeaking(); setState("idle"); }}>{t.stopSpeaking}</button>
-              : <button type="button" className="plain" onClick={() => say(current, false)}>{t.repeat}</button>
           )}
         </section>
-
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const input = field.current!;
-            if (busy.current) return;
-            void ask(input.value);
-            input.value = "";
-          }}
-        >
-          <div className="field">
-            <label htmlFor="typed">{t.typeLabel}</label>
-            <div className="type">
-              <input id="typed" ref={field} maxLength={500} autoComplete="off" enterKeyHint="send" />
-              <button className="primary">{t.send}</button>
-            </div>
-          </div>
-        </form>
+        {!isNew && today}
+        <TypeForm />
       </div>
 
       <div className="stack">
-        <section>
-          <h2>{t.tryTitle}</h2>
-          <ul className="examples">
-            {t.examples.map((example) => (
-              <li key={example}><button type="button" onClick={() => ask(example)}>{example}</button></li>
-            ))}
-          </ul>
-        </section>
+        {!isNew && (
+          <section>
+            <h2>{t.tryTitle}</h2>
+            <ul className="examples">
+              {t.examples.map((example) => (
+                <li key={example}><button type="button" onClick={() => ask(example)}>{example}</button></li>
+              ))}
+            </ul>
+          </section>
+        )}
         {earlier.length > 0 && (
           <section>
             <h2>{t.conversation}</h2>
@@ -226,28 +172,19 @@ export function Talk({ t, settings, greeting }: { t: UiText; settings: Settings;
   );
 }
 
-export function ReadAloud({ text, settings, t }: { text: string; settings: Settings; t: UiText }) {
-  const [speaking, setSpeaking] = useState(false);
-  const [notice, setNotice] = useState("");
-  useEffect(() => stopSpeaking, []);
-  return (
-    <div>
-      <button
-        type="button"
-        className="primary"
-        onClick={() => {
-          if (speaking) {
-            stopSpeaking();
-            return setSpeaking(false);
-          }
-          if (!canSpeak(settings.language)) return setNotice(t.noVoice);
-          setSpeaking(true);
-          speak(text, settings.language, settings.rate, () => setSpeaking(false));
-        }}
-      >
-        {speaking ? t.stopSpeaking : t.readAloud}
-      </button>
-      <p role="status" className={notice ? "" : "sr"}>{notice}</p>
-    </div>
+/** Says something for the owner: "How is my shop today?", or "Set up my shop". */
+export function AskButton({ text, children, className, byVoice }: { text: string; children: ReactNode; className?: string; byVoice?: boolean }) {
+  const { ask, silent } = useAssistant();
+  return <button type="button" className={className} onClick={() => ask(text, { byVoice: byVoice && !silent })}>{children}</button>;
+}
+
+/** Starts a sale or a delivery of one product. The app then asks how many. */
+export function QuickButtons({ id, name, inStock }: { id: string; name: string; inStock: boolean }) {
+  const { t, ask } = useAssistant();
+  const button = (what: "sale" | "stock", label: string) => (
+    <button type="button" onClick={() => ask(`${label} ${name}`, { quick: { do: what, productId: id } })}>
+      {label}<span className="sr">: {name}</span>
+    </button>
   );
+  return <div className="quick">{inStock && button("sale", t.soldOne)}{button("stock", t.addStock)}</div>;
 }

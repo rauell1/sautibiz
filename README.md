@@ -28,9 +28,11 @@ Open http://localhost:3000 in Chrome, Edge or Safari and choose **Try a practice
 | Change the price of sugar to 170 | Badilisha bei ya sukari iwe 170 | Changes a price |
 | Read my messages | Soma ujumbe | Reads a customer message and offers a reply |
 | Give me my business report | Nipe ripoti ya biashara | The full spoken report |
+| How is my shop today? | Duka langu linaendeleaje leo? | Sales, what is running low, and who is waiting |
+| Set up my shop | Niandalie duka | Asks what you sell, one short question at a time, and saves each product after your yes |
 | Undo | Tengua | Reverses the last entry and corrects the stock |
 
-Everything can also be done by typing, by touch or with a keyboard, on the Stock, Reports, Messages and History pages.
+The yellow button is in the same place on every page, so you can speak wherever you are. Everything can also be done by typing, by touch or with a keyboard, on the Stock, Reports, Messages and History pages.
 
 ## How it works
 
@@ -55,7 +57,7 @@ Everything can also be done by typing, by touch or with a keyboard, on the Stock
 
 ## Accessibility
 
-- One large talk button, with a tone and vibration when listening starts and stops.
+- A yellow talk button on every page, always in the same place on a phone, with a tone and vibration when listening starts and stops.
 - A setting for screen reader users, so replies are announced once and not spoken over.
 - Listens for "yes" without another press. A hands-free mode keeps listening after every reply.
 - Three text sizes, dark and highest-contrast colours, and four speaking speeds.
