@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listen">Bonyeza uongee</string>
+    <string name="listen_button">SautiBiz: bonyeza uongee</string>
+    <string name="listen_about">Hufungua SautiBiz ikiwa tayari inasikiliza.</string>
+    <string name="low_channel">Hisa ndogo</string>
+    <string name="low_one">%1$s inakaribia kuisha</string>
+    <plurals name="low_many">
+        <item quantity="one">Bidhaa %1$d inakaribia kuisha</item>
+        <item quantity="other">Bidhaa %1$d zinakaribia kuisha</item>
+    </plurals>
+    <string name="low_left">%1$s: zimebaki %2$s</string>
+    <string name="update_channel">Matoleo mapya</string>
+    <string name="update_ready">SautiBiz %1$s iko tayari</string>
+    <string name="update_tap">Gusa ili kusasisha.</string>
+    <string name="update_none">Una toleo jipya zaidi.</string>
+    <string name="update_failed">Toleo jipya halikuweza kupakuliwa. Jaribu tena baadaye.</string>
+    <string name="update_allow">Ili kujisasisha, SautiBiz inahitaji ruhusa yako. Washa “Ruhusu kutoka chanzo hiki”, kisha urudi.</string>
+    <string name="voice_asked">Android inapakua sauti. Inaweza kuchukua dakika chache.</string>
+    <string name="voice_none">Simu hii haina lugha hii kwa matumizi bila intaneti.</string>
+    <string name="first_start">SautiBiz inahitaji intaneti mara ya kwanza. Unganisha, kisha ujaribu tena.</string>
+    <string name="try_again">Jaribu tena</string>
+</resources>

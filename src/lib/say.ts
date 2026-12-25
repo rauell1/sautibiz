@@ -285,6 +285,23 @@ export function speaker(lang: Lang, currency: string) {
     changed: () => (en ? "That entry has changed since, so nothing was saved. Please say it again." : "Rekodi hiyo imebadilika, kwa hivyo hakuna kilichohifadhiwa. Tafadhali sema tena."),
     sendFailed: () => (en ? "The reply could not be sent. The message is still waiting. Please try again." : "Jibu halikutumwa. Ujumbe bado unasubiri. Tafadhali jaribu tena."),
     failed: () => (en ? "Something went wrong, and nothing was changed. Please try again." : "Hitilafu imetokea, na hakuna kilichobadilika. Tafadhali jaribu tena."),
+    // After working offline
+    syncShort: (names: string[]) =>
+      en
+        ? `More ${list(names, lang)} was sold than your records had. The sale is saved. Please count what is left, then tell me, for example, "I have 5 ${names[0]} left".`
+        : `Umeuza ${list(names, lang)} zaidi ya iliyokuwa kwenye kumbukumbu. Mauzo yamehifadhiwa. Tafadhali hesabu zilizobaki, kisha urekebishe hisa.`,
+    syncOverpaid: (who: string, paid: number, owed: number) =>
+      en
+        ? `${who} paid ${m(paid)}, but owed only ${m(owed)} by then. The debt is now cleared. Please check with ${who}.`
+        : `${who} alilipa ${m(paid)}, lakini alikuwa anadaiwa ${m(owed)} tu. Deni sasa limelipwa. Tafadhali hakikisha na ${who}.`,
+    syncRenamed: (name: string, saved: string) =>
+      en
+        ? `Your shop already had ${name}, so the one you added offline is saved as ${saved}.`
+        : `Duka lako tayari lilikuwa na ${name}, kwa hivyo uliyoongeza bila intaneti imehifadhiwa kama ${saved}.`,
+    needsInternet: () => (en ? "Customer messages need the internet. Ask me again when you are connected." : "Ujumbe wa wateja unahitaji intaneti. Niulize tena ukiwa umeunganishwa."),
+    undoAbout: () => (en ? "You undid an entry." : "Ulitengua rekodi."),
+    syncGone: () => (en ? "It was not saved, because it is no longer in your shop." : "Haikuhifadhiwa, kwa sababu haipo tena dukani."),
+    syncFailed: () => (en ? "It could not be saved." : "Haikuweza kuhifadhiwa."),
     dropped: () => (en ? "I did not save the earlier request. " : "Sijahifadhi ombi la awali. "),
     stillWaiting: () => (en ? " Your earlier request is still waiting. Shall I save it?" : " Ombi lako la awali bado linasubiri. Nihifadhi?"),
   };

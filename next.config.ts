@@ -4,9 +4,9 @@ import type { NextConfig } from "next";
 const forCloudflare = process.env.BUILD_TARGET === "cloudflare";
 
 // Pages load nothing from other websites. Next.js starts each page with small scripts of its own inside the page.
-const policy = [
+const policy = (scripts = "") => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${scripts}${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "object-src 'none'",
@@ -27,7 +27,7 @@ const config: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: policy },
+          { key: "Content-Security-Policy", value: policy() },
           { key: "Strict-Transport-Security", value: "max-age=31536000" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
@@ -35,6 +35,9 @@ const config: NextConfig = {
           { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=()" },
         ],
       },
+      // The shop on the phone runs its own database, which is WebAssembly.
+      { source: "/offline/:path*", headers: [{ key: "Content-Security-Policy", value: policy(" 'wasm-unsafe-eval'") }] },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };

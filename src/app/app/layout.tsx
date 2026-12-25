@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AppLink } from "@/components/app-link";
 import { AssistantProvider } from "@/components/assistant";
 import { Awning } from "@/components/awning";
 import { Logo } from "@/components/logo";
@@ -35,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Awning />
         {business.isDemo && <div className="notice"><p>{t.demoNote} <Link href={business.settings.language === "sw" ? "/signup?lang=sw" : "/signup"}>{t.demoCta}</Link></p></div>}
         {!business.isDemo && !business.hasRecovery && <div className="notice"><p>{t.recoveryNote} <Link href="/app/settings#recovery">{t.recoveryMake}</Link></p></div>}
+        <AppLink t={t} shop={business.id} language={business.settings.language} stamp={Date.now()} />
       </header>
       <Dock />
       <main id="main" tabIndex={-1} className="wrap">{children}</main>

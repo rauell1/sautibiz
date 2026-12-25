@@ -2,10 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { readDecision } from "@/lib/language/parse";
 import type { AssistantReply, Settings } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
+import { savedShop, addToQueue } from "@/offline/store";
+import { carried, carryOver } from "./carry";
+import { inApp, onPhone } from "./phone";
 import type { SpeakState } from "./speak-button";
-import { canSpeak, createRecognition, listenOnce, speak, stopSpeaking, tone, whyNotHeard, type Listening } from "./voice";
+import { canSpeak, createRecognition, listenOnce, onVoices, speak, stopSpeaking, tone, whyNotHeard, type Listening } from "./voice";
 
 /*
  * One conversation for the whole app, so the yellow button works the same way
@@ -13,7 +17,9 @@ import { canSpeak, createRecognition, listenOnce, speak, stopSpeaking, tone, why
  */
 
 export interface Turn { id: number; said: string; reply: AssistantReply }
-interface AskOptions { actionId?: string; byVoice?: boolean; quick?: { do: "sale" | "stock"; productId: string } }
+export interface AskOptions { actionId?: string; byVoice?: boolean; quick?: { do: "sale" | "stock"; productId: string }; requestId?: string }
+/** Answers a sentence without the server, when the shop on the phone is open. */
+export type Backend = (input: { text: string; actionId?: string; quick?: AskOptions["quick"]; requestId?: string }) => Promise<AssistantReply>;
 
 interface Assistant {
   t: UiText;
@@ -42,7 +48,7 @@ export const useAssistant = () => useContext(Context)!;
 
 const problem = (text: string): AssistantReply => ({ text, kind: "problem", expectsAnswer: false });
 
-export function AssistantProvider({ t, settings, children }: { t: UiText; settings: Settings; children: ReactNode }) {
+export function AssistantProvider({ t, settings, backend, children }: { t: UiText; settings: Settings; backend?: Backend; children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
   const [state, setState] = useState<SpeakState>("idle");
@@ -60,6 +66,8 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const answered = useRef(false);
+  /** The question on the server that waits for a yes. */
+  const question = useRef<string | undefined>(undefined);
   const listenRef = useRef<() => void>(() => {});
   const { language, rate, handsFree } = settings;
 
@@ -77,7 +85,7 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
   );
 
   const ask = useCallback(
-    async (text: string, { actionId, byVoice = false, quick }: AskOptions = {}) => {
+    async (text: string, { actionId, byVoice = false, quick, requestId = crypto.randomUUID?.() }: AskOptions = {}) => {
       if (!text.trim() || busy.current) return;
       busy.current = true;
       spoken.current = byVoice;
@@ -91,15 +99,31 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
       setOpen(true);
       setState("thinking");
       // The same request id on a second try means the server cannot save it twice.
-      const body = JSON.stringify({ text: text.trim(), actionId, quick, requestId: crypto.randomUUID?.() });
+      const input = { text: text.trim(), actionId, quick, requestId };
+      const body = JSON.stringify(input);
       const post = () => fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       let reply: AssistantReply;
       try {
-        const response = await post().catch(post);
-        reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
-      } catch {
-        reply = problem(t.offline);
+        if (backend) reply = await backend(input);
+        else {
+          const response = await post().catch(post);
+          reply = response.status === 401 ? problem(t.signedOut) : response.ok ? await response.json() : problem(t.offline);
+        }
+      } catch (error) {
+        if (backend) console.error("The shop on this phone failed:", error);
+        const shop = !backend && inApp() ? (await savedShop().catch(() => undefined))?.snapshot.business.id : undefined;
+        if (shop) {
+          // The yes may or may not have arrived. Sending it again later saves the change once either way.
+          const asked = actionId ?? question.current;
+          const lost = asked && readDecision(text) === "yes";
+          if (lost) {
+            await addToQueue(shop, [{ id: crypto.randomUUID(), at: new Date().toISOString(), command: { do: "answer", actionId: asked }, about: "" }]);
+          }
+          return carryOver(lost ? { said: input.text, reply: t.savedLater, byVoice } : { ...input, byVoice });
+        }
+        reply = problem(backend ? t.failed : t.offline);
       }
+      question.current = reply.confirmId;
       busy.current = false;
       count.current += 1;
       setTurns((all) => [{ id: count.current, said: text.trim(), reply }, ...all].slice(0, 30));
@@ -108,7 +132,7 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
       // Brings the page behind the reply, and the number of waiting messages, up to date.
       if (reply.kind === "saved") router.refresh();
     },
-    [router, say, t],
+    [backend, router, say, t],
   );
 
   const listen = useCallback(() => {
@@ -140,6 +164,27 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
 
   useEffect(() => { listenRef.current = listen; }, [listen]);
 
+  const askRef = useRef(ask);
+  useEffect(() => { askRef.current = ask; }, [ask]);
+  useEffect(() => {
+    // The button on the home screen starts listening as soon as the page is ready.
+    const off = onPhone((m) => { if (m.type === "startListening" && !busy.current) listenRef.current(); });
+    // A sentence that was under way when the connection was lost, or came back, continues here.
+    const waiting = carried();
+    if (!waiting) return off;
+    if (!("reply" in waiting)) void askRef.current(waiting.text, waiting);
+    else {
+      const reply: AssistantReply = { text: waiting.reply, kind: "answer", expectsAnswer: false };
+      count.current += 1;
+      setTurns([{ id: count.current, said: waiting.said, reply }]);
+      setOpen(true);
+      say(reply, false);
+    }
+    return off;
+    // Once for each page load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!createRecognition(language)) setNotice(t.noMic);
     const check = () => {
@@ -148,9 +193,7 @@ export function AssistantProvider({ t, settings, children }: { t: UiText; settin
       setNotice((now) => (missing ? now || t.noVoice : now === t.noVoice ? "" : now));
     };
     check();
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.addEventListener("voiceschanged", check);
-    return () => speechSynthesis.removeEventListener("voiceschanged", check);
+    return onVoices(check);
   }, [language, settings.speak, t]);
 
   const quiet = useCallback(() => {

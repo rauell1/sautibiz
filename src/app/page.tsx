@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import windowArt from "@/art/window.webp";
 import { Art, Goods } from "@/components/art";
+import { SignedOut } from "@/components/app-link";
 import { Awning } from "@/components/awning";
 import { publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
 import { Trial } from "@/components/trial";
@@ -22,6 +23,7 @@ export default async function Home(props: LangParam) {
   const t = front(lang);
   return (
     <PublicShell lang={lang} path="/" wide>
+      <SignedOut />
       <div className="shopfront">
         <Awning />
         <div className="inner">
