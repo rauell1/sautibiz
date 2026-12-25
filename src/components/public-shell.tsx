@@ -64,7 +64,7 @@ export function PublicShell({ lang, path, narrow, wide, children }: { lang: Lang
           </div>
           <nav aria-label={t.footer}>
             <ul>
-              {[...about, link("/about", t.links.about), link("/privacy", t.links.privacy)].map(({ href, text }) => (
+              {[...about, link("/about", t.links.about), link("/privacy", t.links.privacy), link("/contact", t.links.contact)].map(({ href, text }) => (
                 <li key={href}><Link href={href}>{text}</Link></li>
               ))}
             </ul>
