@@ -148,6 +148,14 @@ test("the speak button on the first page works without a shop", async ({ page })
   expect(calls).toEqual([]);
 });
 
+test("a returning owner can sign in from the first page without opening the menu", async ({ page }) => {
+  await page.goto("/?lang=sw");
+  const signIn = page.getByRole("main").getByRole("link", { name: "Ingia" });
+  await expect(signIn).toBeInViewport({ ratio: 1 });
+  await signIn.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ingia kwenye duka lako");
+});
+
 test("the public pages can be reached from the menu, found and shared", async ({ page, request }) => {
   await page.goto("/?lang=sw");
   await page.getByRole("button", { name: "Menyu" }).click();

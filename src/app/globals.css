@@ -456,6 +456,12 @@ td.n, th.n { padding-right: 0; text-align: right; font-variant-numeric: tabular-
 .pitch { padding-bottom: 1.75rem; }
 .start { margin-top: 1.5rem; }
 .start form { display: contents; }
+/* On wider screens, Sign in is already in the header. On a phone, the header keeps it inside the menu. */
+.have-shop { margin: 0.25rem 0; }
+.have-shop a { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 0.5rem; color: #ffffff; font-weight: 700; }
+@media (min-width: 56.01em) {
+  .have-shop { display: none; }
+}
 .window { width: min(100%, 33rem); height: auto; justify-self: center; }
 .trial .speak { min-height: clamp(8.5rem, 24vh, 13rem); font-size: clamp(1.9rem, 4vw, 2.7rem); }
 .trial .speak .mic { width: 6rem; height: 6rem; }
@@ -510,6 +516,7 @@ footer ul { columns: 2; column-gap: 2rem; }
   .pitch { padding-bottom: 1rem; }
   .start { margin-top: 1rem; }
   .start > *, .start button { width: 100%; }
+  .have-shop { text-align: center; }
   .window { width: 62%; }
   .trial .speak .mic { width: 4.4rem; height: 4.4rem; }
   .trial .speak { gap: 0.4rem; }
