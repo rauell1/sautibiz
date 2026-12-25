@@ -96,6 +96,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // TalkBack or a voice may have changed while the app was away.
+        sendInfo()
         if (installWhenAllowed) {
             installWhenAllowed = false
             if (packageManager.canRequestPackageInstalls()) Updater.install(this)

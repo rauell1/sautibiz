@@ -2,6 +2,7 @@ package ke.sautibiz
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.accessibility.AccessibilityManager
@@ -12,8 +13,15 @@ import java.util.Locale
 class Voice(context: Context, private val send: (JSONObject) -> Unit, private val changed: () -> Unit) {
     private var ready = false
     private val access = context.getSystemService(AccessibilityManager::class.java)
-    private val watcher = AccessibilityManager.TouchExplorationStateChangeListener { on ->
-        if (on) hush()
+
+    // TalkBack can be on before it explores by touch, so every way of hearing about a change is used.
+    private val touch = AccessibilityManager.TouchExplorationStateChangeListener { check() }
+    private val any = AccessibilityManager.AccessibilityStateChangeListener { check() }
+    private val services =
+        if (Build.VERSION.SDK_INT >= 33) AccessibilityManager.AccessibilityServicesStateChangeListener { check() } else null
+
+    private fun check() {
+        if (screenReaderOn()) hush()
         changed()
     }
 
@@ -27,7 +35,9 @@ class Voice(context: Context, private val send: (JSONObject) -> Unit, private va
     }
 
     init {
-        access.addTouchExplorationStateChangeListener(watcher)
+        access.addTouchExplorationStateChangeListener(touch)
+        access.addAccessibilityStateChangeListener(any)
+        if (Build.VERSION.SDK_INT >= 33) access.addAccessibilityServicesStateChangeListener(services!!)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             private fun over(utterance: String?) {
                 // Only the last piece carries the number of the text.
@@ -69,7 +79,9 @@ class Voice(context: Context, private val send: (JSONObject) -> Unit, private va
     fun hush() { if (ready) engine.stop() }
 
     fun close() {
-        access.removeTouchExplorationStateChangeListener(watcher)
+        access.removeTouchExplorationStateChangeListener(touch)
+        access.removeAccessibilityStateChangeListener(any)
+        if (Build.VERSION.SDK_INT >= 33) access.removeAccessibilityServicesStateChangeListener(services!!)
         engine.shutdown()
     }
 }
