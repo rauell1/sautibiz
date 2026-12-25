@@ -120,3 +120,7 @@ If the site moves to another address, set `SITE_URL` so shared links and search 
 - [Deploying to Cloudflare and Neon, and connecting WhatsApp](docs/deployment.md)
 - [Five-minute demo script and user testing plan](docs/demo-and-testing.md)
 - [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share the code, as long as you keep the copyright notice.

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A voice-first business assistant for entrepreneurs with disabilities.",
+  "license": "MIT",
   "engines": {
     "node": ">=20.9"
   },
