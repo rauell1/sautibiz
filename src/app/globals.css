@@ -485,6 +485,8 @@ div.shelf { margin-top: 2.5rem; gap: 0.5rem; }
 .looks li:nth-child(2) { font-size: 1.3rem; }
 .looks li:nth-child(3) { font-size: 1.6rem; }
 .looks span { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 0.5rem; background: var(--speak); }
+.email { font-size: 1.35rem; font-weight: 700; }
+.email a { display: inline-flex; align-items: center; min-height: 3rem; overflow-wrap: anywhere; }
 .questions { max-width: 44rem; }
 .questions section { padding-block: 1.25rem; border-top: 1px solid var(--hair); }
 .questions h2 { margin-bottom: 0.35em; }

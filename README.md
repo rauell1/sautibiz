@@ -83,9 +83,11 @@ npm run build && npm run test:e2e
 | Address | What it is |
 |---|---|
 | `/` | The shopfront, with a working trial that stays in the browser and records nothing |
-| `/questions`, `/about`, `/privacy` | Information for visitors. Add `?lang=sw` for Kiswahili |
+| `/questions`, `/about`, `/privacy`, `/contact` | Information for visitors. Add `?lang=sw` for Kiswahili |
 | `/signup`, `/login` | Open a shop, or come back to one |
 | `/app` | The shop: Talk, Stock, Reports, Messages, History and Settings |
+
+The email address on the Contact page is `CONTACT_EMAIL` in `src/lib/site.ts`. It is a placeholder that cannot receive messages until you replace it.
 
 If the site moves to another address, set `SITE_URL` so shared links and search engines use it.
 

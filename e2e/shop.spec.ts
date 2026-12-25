@@ -156,6 +156,10 @@ test("the public pages can be reached from the menu, found and shared", async ({
   await expect(page).toHaveTitle("Maswali yanayoulizwa | SautiBiz");
   await page.getByRole("link", { name: "Faragha" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Faragha");
+  await page.getByRole("link", { name: "Mawasiliano" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mawasiliano");
+  const email = page.getByRole("main").getByRole("link");
+  await expect(email).toHaveAttribute("href", `mailto:${await email.innerText()}`);
   const picture = await page.locator('meta[property="og:image"]').getAttribute("content");
   expect((await request.get(new URL(picture!).pathname)).headers()["content-type"]).toBe("image/png");
   expect(await (await request.get("/sitemap.xml")).text()).toContain("/privacy?lang=sw");
@@ -260,7 +264,7 @@ for (const [theme, size] of [["Light", "Normal"], ["Dark", "Large"], ["Highest c
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
     await expectAccessible(page);
-    for (const path of ["/login", "/questions", "/about", "/privacy?lang=sw"]) {
+    for (const path of ["/login", "/questions", "/about", "/privacy?lang=sw", "/contact"]) {
       await page.goto(path);
       await expectAccessible(page);
     }
