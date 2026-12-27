@@ -40,6 +40,13 @@ class RulesTest {
         assertEquals(listOf("b"), newlyLow(setOf("a"), listOf("a", "b")))
     }
 
+    @Test fun `offers an update that could not install itself for a day`() {
+        val day = 24 * 60 * 60 * 1000L
+        assertTrue(offerUpdate(canBeSilent = false, since = 0, now = 1))
+        assertEquals(false, offerUpdate(canBeSilent = true, since = 0, now = day - 1))
+        assertTrue(offerUpdate(canBeSilent = true, since = 0, now = day))
+    }
+
     @Test fun `splits long texts between sentences without losing words`() {
         val text = "You sold 3 packets of sugar. ".repeat(300).trim()
         val parts = pieces(text)

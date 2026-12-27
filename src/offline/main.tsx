@@ -199,7 +199,7 @@ function App({ shop, savedAt, first }: { shop: OfflineShop; savedAt: number; fir
           <Awning />
           <div className="notice" role="status">
             <p>
-              <strong>{t.noInternetTitle}.</strong> {fill(t.asOf, { time: time.format(savedAt) })} {fill(t.toSend, { count: String(view.waiting.length) })}
+              <strong>{t.noInternetTitle}.</strong> {fill(t.asOf, { time: time.format(savedAt) })} {fill(t.toSend, { count: String(view.waiting.length) })}{view.waiting.length > 0 && `. ${t.toSendHow}`}
             </p>
           </div>
           <Notices t={t} shop={business.id} version={0} />

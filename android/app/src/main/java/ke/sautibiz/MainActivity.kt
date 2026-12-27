@@ -185,8 +185,7 @@ class MainActivity : ComponentActivity() {
             .put("voices", voice.languages())
             .put("screenReader", voice.screenReaderOn())
             .put("canAddButton", ListenButton.canAdd(this))
-            // Without a word when Android lets the app do it by itself.
-            .put("update", Updater.ready(this)?.version?.takeUnless { Updater.canBeSilent(this) } ?: JSONObject.NULL),
+            .put("update", Updater.offered(this) ?: JSONObject.NULL),
     )
 
     private fun receive(m: JSONObject, reply: JavaScriptReplyProxy) {

@@ -5,10 +5,16 @@ The app in [`android`](../android) shows the website, so both always have the sa
 - **Offline use.** The website hands the app's browser a service worker and a small offline shop (`src/offline`). It runs the same assistant code as the server, on a copy of the shop in a database on the phone. Entries wait in a queue and go to `/api/sync`, which saves each one once, with the time it really happened. Ordinary browsers do not get any of this.
 - **Speech.** Android's recogniser, with the names of the shop's products as hints, and the phone's own voices.
 - **A button on the home screen** that opens the app already listening.
-- **Low stock alerts**, straight after a sale and from an hourly look at the shop while the app is closed.
+- **Low stock alerts**, straight after a sale on the phone. See [what stops when the app is closed](#what-stops-when-the-app-is-closed).
 - **Updates** from this repository's GitHub releases.
 
 If more was sold offline than the records say was in stock, the sale is kept, the stock goes to zero, and the owner is asked to count that product.
+
+## What stops when the app is closed
+
+The app asks Android to send waiting entries, look at the stock every hour and install updates while it is closed. **Do not promise any of these to owners.** Many phones stop apps to save the battery. On an Infinix HOT 60 Pro+ with Android 16, the phone froze the app 5 to 10 seconds after it was left and removed its scheduled work. Turning off battery optimisation gave it about 30 seconds, and the phone's own auto-start switch made no difference.
+
+Nothing is lost. When the app is open and has internet, it sends what is waiting, and it offers an update with a button. When the owner has allowed updates without asking, the button only appears if the update has waited for a day. Alerts about sales made on another phone would need a push service, such as Firebase Cloud Messaging.
 
 ## Releasing
 
@@ -53,7 +59,7 @@ Everybody who can push a tag can release. Under **Settings > Rules** you can lim
 
 ## How the app updates itself
 
-Every few hours, and when it is opened, the app reads `update.json` from the newest release. When there is a higher version it downloads the file and keeps it only if it matches the hash in `update.json` and is signed with the same key. Android checks the signature again. The update is installed while nobody is using the app. On Android 12 and newer this needs no press once the owner has allowed SautiBiz to install apps and has installed one update from within it. On older phones the owner gets a notification to press.
+Every few hours, and when it is opened, the app reads `update.json` from the newest release. When there is a higher version it downloads the file and keeps it only if it matches the hash in `update.json` and is signed with the same key. Android checks the signature again. The update is installed while nobody is using the app, if the phone lets it work then. Otherwise the owner presses the button in the app. On Android 12 and newer this needs no press once the owner has allowed SautiBiz to install apps and has installed one update from within it. On older phones the owner gets a notification to press.
 
 Google Play Protect may still show its own question, such as **App scan recommended**, for an app it has not seen before. The app cannot answer that for the owner. Choosing **Scan app** and then installing is fine.
 

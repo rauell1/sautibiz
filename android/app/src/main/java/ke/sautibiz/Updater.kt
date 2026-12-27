@@ -43,6 +43,10 @@ object Updater {
         return release.takeIf { it.code > BuildConfig.VERSION_CODE && fileOf(context, it).exists() }
     }
 
+    /** The version to offer with a button in the app, if any. */
+    fun offered(context: Context): String? =
+        ready(context)?.takeIf { offerUpdate(canBeSilent(context), fileOf(context, it).lastModified(), System.currentTimeMillis()) }?.version
+
     fun check(context: Context, force: Boolean = false, done: (Found) -> Unit) {
         val app = context.applicationContext
         worker.execute { done(checkNow(app, force)) }

@@ -146,7 +146,7 @@ test("tells the owner to count when an offline sale was more than the stock", as
   await expect(page.getByText("No internet.")).toBeVisible({ timeout: 30_000 });
   await say(page, "sold 20 sugar");
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(page.getByText("Waiting to send: 1")).toBeVisible();
+  await expect(page.getByText("Waiting to send: 1. Open SautiBiz when you have internet to send them.")).toBeVisible();
   await startServer();
   // Meanwhile somebody else sells from the same shelf.
   const sold = await page.request.post(`${SITE}/api/assistant`, { data: { text: "sold 5 sugar" } });

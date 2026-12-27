@@ -25,6 +25,11 @@ fun codeOf(version: String): Int? {
 /** Downloads may only come from the place the update file itself comes from. */
 fun trustedPlace(updates: String): String = updates.substringBefore("/releases/", updates.substringBeforeLast("/")) + "/"
 
+private const val DAY = 24 * 60 * 60 * 1000L
+
+/** Without a word when Android lets the app update itself, unless a day has passed: many phones stop an app that is closed. */
+fun offerUpdate(canBeSilent: Boolean, since: Long, now: Long): Boolean = !canBeSilent || now - since >= DAY
+
 /** Products that became low since the last look. `before` is null the first time, when nothing is news. */
 fun newlyLow(before: Set<String>?, now: List<String>): List<String> = if (before == null) emptyList() else now.filter { it !in before }
 
