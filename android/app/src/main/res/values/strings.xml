@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SautiBiz</string>
+    <string name="listen">Press and speak</string>
+    <string name="listen_button">SautiBiz: press and speak</string>
+    <string name="listen_about">Opens SautiBiz, already listening.</string>
+    <string name="low_channel">Low stock</string>
+    <string name="low_one">%1$s is running low</string>
+    <plurals name="low_many">
+        <item quantity="one">%1$d product is running low</item>
+        <item quantity="other">%1$d products are running low</item>
+    </plurals>
+    <string name="low_left">%1$s: %2$s left</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_ready">SautiBiz %1$s is ready</string>
+    <string name="update_tap">Tap to update.</string>
+    <string name="update_none">You have the newest version.</string>
+    <string name="update_failed">The update could not be fetched. Try again later.</string>
+    <string name="update_allow">To update itself, SautiBiz needs your permission. Turn on “Allow from this source”, then go back.</string>
+    <string name="voice_asked">Android is getting the voice. This can take a few minutes.</string>
+    <string name="voice_none">This phone does not offer this language for use without internet.</string>
+    <string name="first_start">SautiBiz needs the internet the first time. Connect, then try again.</string>
+    <string name="try_again">Try again</string>
+</resources>

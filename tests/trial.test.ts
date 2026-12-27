@@ -9,6 +9,7 @@ describe("the trial on the home page", () => {
     const asked = say("I sold two litres of cooking oil and 3 sugar");
     expect(asked).toMatchObject({ kind: "question", confirm: true, expectsAnswer: true });
     expect(asked.text).toContain("KES 1,120");
+    expect(asked.aloud).toBe("2 Cooking oil and 3 Sugar, KES 1,120. Save it?");
     expect(say("yes").kind).toBe("saved");
     expect(say("How much have I sold today?").text).toContain("KES 1,120");
     expect(say("how much cooking oil is left").text).toContain("16 litres");

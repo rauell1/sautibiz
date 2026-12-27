@@ -3,12 +3,21 @@
 import { useEffect, useState } from "react";
 import type { Settings } from "@/lib/types";
 import type { UiText } from "@/lib/ui";
-import { canSpeak, speak, stopSpeaking } from "./voice";
+import { screenReaderOn } from "./phone";
+import { canSpeak, onVoices, speak, stopSpeaking } from "./voice";
 
 export function ReadAloud({ text, settings, t }: { text: string; settings: Settings; t: UiText }) {
   const [speaking, setSpeaking] = useState(false);
   const [notice, setNotice] = useState("");
-  useEffect(() => stopSpeaking, []);
+  const [reader, setReader] = useState(false);
+  useEffect(() => {
+    const check = () => setReader(screenReaderOn());
+    check();
+    const off = onVoices(check);
+    return () => { off(); stopSpeaking(); };
+  }, []);
+  // TalkBack reads the page itself.
+  if (reader) return null;
   return (
     <div>
       <button

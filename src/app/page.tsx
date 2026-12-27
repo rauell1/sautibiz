@@ -2,9 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import windowArt from "@/art/window.webp";
 import { Art, Goods } from "@/components/art";
+import { SignedOut } from "@/components/app-link";
 import { Awning } from "@/components/awning";
 import { Install } from "@/components/install";
-import { publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
+import { insideApp, publicMetadata, PublicShell, readLang, StartButtons, withLang, type LangParam } from "@/components/public-shell";
 import { Trial } from "@/components/trial";
 import { Wave } from "@/components/wave";
 import type { Picture } from "@/lib/goods";
@@ -23,6 +24,7 @@ export default async function Home(props: LangParam) {
   const t = front(lang);
   return (
     <PublicShell lang={lang} path="/" wide>
+      <SignedOut />
       <div className="shopfront">
         <Awning />
         <div className="inner">
@@ -65,7 +67,7 @@ export default async function Home(props: LangParam) {
           {LOOKS.map((look, index) => <li key={look} data-look={look}>{t.looks[index]}<span aria-hidden="true" /></li>)}
         </ul>
       </section>
-      <Install lang={lang} className="inner block"><h2 className="display">{ui(lang).installTitle}</h2></Install>
+      {!(await insideApp()) && <Install lang={lang} className="inner block"><h2 className="display">{ui(lang).installTitle}</h2></Install>}
     </PublicShell>
   );
 }

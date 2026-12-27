@@ -22,7 +22,11 @@ const toProduct = (r: Row): Product => ({
   costCents: r.cost_cents === null ? null : Number(r.cost_cents),
   stock: Number(r.stock),
   lowStockAt: Number(r.low_stock_at),
+  needsCount: r.needs_count as boolean,
 });
+
+/** Which confirmed change an entry belongs to, and when it happened if that was not just now. */
+export interface Mark { id?: string; at?: string }
 
 export async function listProducts(db: Queryable, businessId: string): Promise<Product[]> {
   const rows = await db.query(
@@ -32,16 +36,16 @@ export async function listProducts(db: Queryable, businessId: string): Promise<P
   return rows.map(toProduct);
 }
 
-export type ProductInput = Omit<Product, "id">;
+export type ProductInput = Omit<Product, "id" | "needsCount">;
 
 const isDuplicate = (error: unknown) => (error as { code?: string })?.code === "23505";
 
-export async function createProduct(db: Queryable, businessId: string, p: ProductInput): Promise<Product> {
+export async function createProduct(db: Queryable, businessId: string, p: ProductInput, id?: string): Promise<Product> {
   try {
     const rows = await db.query(
-      `insert into products (business_id, name, aliases, unit, price_cents, cost_cents, stock, low_stock_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
-      [businessId, p.name, p.aliases, p.unit, p.priceCents, p.costCents, p.stock, p.lowStockAt],
+      `insert into products (id, business_id, name, aliases, unit, price_cents, cost_cents, stock, low_stock_at)
+       values (coalesce($9::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+      [businessId, p.name, p.aliases, p.unit, p.priceCents, p.costCents, p.stock, p.lowStockAt, id ?? null],
     );
     return toProduct(rows[0]!);
   } catch (error) {
@@ -56,7 +60,7 @@ export async function updateProduct(db: Database, businessId: string, id: string
     await db.transaction(async (tx) => {
       const product = await lockProduct(tx, businessId, id);
       await tx.query(
-        `update products set name = $3, aliases = $4, unit = $5, price_cents = $6, cost_cents = $7, low_stock_at = $8
+        `update products set name = $3, aliases = $4, unit = $5, price_cents = $6, cost_cents = $7, low_stock_at = $8, needs_count = false
          where business_id = $1 and id = $2`,
         [businessId, id, p.name, p.aliases, p.unit, p.priceCents, p.costCents, p.lowStockAt],
       );
@@ -82,23 +86,25 @@ export async function setPrice(db: Queryable, businessId: string, id: string, pr
   if (!rows.length) throw new ShopError("not_found");
 }
 
-async function lockProduct(tx: Queryable, businessId: string, id: string): Promise<Product> {
+async function lockProduct(tx: Queryable, businessId: string, id: string, removedToo = false): Promise<Product> {
   const rows = await tx.query(
-    "select * from products where business_id = $1 and id = $2 and archived_at is null for update",
-    [businessId, id],
+    "select * from products where business_id = $1 and id = $2 and (archived_at is null or $3) for update",
+    [businessId, id, removedToo],
   );
   if (!rows[0]) throw new ShopError("not_found");
   return toProduct(rows[0]);
 }
 
+/** The entry gets the id of the change it belongs to, so a phone that is offline knows it before the server does. */
 async function addTransaction(
   tx: Queryable,
   businessId: string,
-  t: { kind: "sale" | "expense" | "restock" | "adjustment"; totalCents?: number; note?: string; actionId?: string; customerId?: string },
+  t: { kind: "sale" | "expense" | "restock" | "adjustment"; totalCents?: number; note?: string; customerId?: string },
+  mark: Mark = {},
 ): Promise<string> {
   const rows = await tx.query<{ id: string }>(
-    "insert into transactions (business_id, action_id, kind, note, total_cents, customer_id, on_credit) values ($1, $2, $3, $4, $5, $6, $6::uuid is not null) returning id",
-    [businessId, t.actionId ?? null, t.kind, t.note ?? "", t.totalCents ?? 0, t.customerId ?? null],
+    "insert into transactions (id, business_id, action_id, kind, note, total_cents, customer_id, on_credit, created_at) values (coalesce($2::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $6::uuid is not null, coalesce($7::timestamptz, clock_timestamp())) returning id",
+    [businessId, mark.id ?? null, t.kind, t.note ?? "", t.totalCents ?? 0, t.customerId ?? null, mark.at ?? null],
   );
   return rows[0]!.id;
 }
@@ -125,14 +131,31 @@ export interface Line {
   totalCents: number;
 }
 
-/** Records a sale and takes the goods out of stock. With a customer, it is on credit. Must run inside a transaction. */
-export async function recordSale(tx: Queryable, businessId: string, lines: Line[], actionId?: string, customerId?: string): Promise<void> {
+/** Adds goods that the records did not know about, as a correction the owner can see, and asks for a count. */
+async function coverShortfall(tx: Queryable, businessId: string, product: Product, missing: number, at?: string): Promise<void> {
+  // A moment earlier, so it comes before the entry it makes room for.
+  const before = new Date(Date.parse(at ?? new Date().toISOString()) - 1).toISOString();
+  await addItem(tx, await addTransaction(tx, businessId, { kind: "adjustment" }, { at: before }), product, missing);
+  await tx.query("update products set needs_count = true where id = $1", [product.id]);
+}
+
+/**
+ * Records a sale and takes the goods out of stock. With a customer, it is on credit. Must run inside a transaction.
+ * `short` collects the products that ran out, for a sale that has already happened. Without it, such a sale is refused.
+ */
+export async function recordSale(
+  tx: Queryable, businessId: string, lines: Line[], mark: Mark = {}, customerId?: string, short?: Product[],
+): Promise<void> {
   const totalCents = lines.reduce((sum, line) => sum + line.totalCents, 0);
-  const id = await addTransaction(tx, businessId, { kind: "sale", totalCents, actionId, customerId });
+  const id = await addTransaction(tx, businessId, { kind: "sale", totalCents, customerId }, mark);
   // Locking in a fixed order stops two sales of the same goods from blocking each other for good.
   for (const line of [...lines].sort((a, b) => a.productId.localeCompare(b.productId))) {
-    const product = await lockProduct(tx, businessId, line.productId);
-    if (product.stock < line.quantity) throw new ShopError("not_enough_stock", product);
+    const product = await lockProduct(tx, businessId, line.productId, Boolean(short));
+    if (product.stock < line.quantity) {
+      if (!short) throw new ShopError("not_enough_stock", product);
+      await coverShortfall(tx, businessId, product, line.quantity - product.stock, mark.at);
+      short.push(product);
+    }
     const cost = product.costCents === null ? null : Math.round(product.costCents * line.quantity);
     await addItem(tx, id, product, -line.quantity, line.totalCents, cost);
   }
@@ -142,22 +165,32 @@ export async function recordRestock(
   tx: Queryable,
   businessId: string,
   lines: { productId: string; quantity: number }[],
-  actionId?: string,
+  mark: Mark = {},
 ): Promise<void> {
-  const id = await addTransaction(tx, businessId, { kind: "restock", actionId });
+  const id = await addTransaction(tx, businessId, { kind: "restock" }, mark);
   for (const line of [...lines].sort((a, b) => a.productId.localeCompare(b.productId))) {
-    await addItem(tx, id, await lockProduct(tx, businessId, line.productId), line.quantity);
+    await addItem(tx, id, await lockProduct(tx, businessId, line.productId, Boolean(mark.at)), line.quantity);
   }
 }
 
-export async function setStock(tx: Queryable, businessId: string, product: Product, stock: number, actionId?: string) {
-  const current = await lockProduct(tx, businessId, product.id);
-  const id = await addTransaction(tx, businessId, { kind: "adjustment", actionId });
+/** Corrects a counted stock. A count from earlier holds for that time: what was sold or added since is applied to it. */
+export async function setStock(tx: Queryable, businessId: string, product: Product, stock: number, mark: Mark = {}) {
+  const current = await lockProduct(tx, businessId, product.id, Boolean(mark.at));
+  if (mark.at) {
+    const [since] = await tx.query(
+      `select coalesce(sum(i.stock_delta), 0) as delta from transaction_items i join transactions t on t.id = i.transaction_id
+       where t.business_id = $1 and i.product_id = $2 and t.voided_at is null and t.created_at > $3::timestamptz`,
+      [businessId, product.id, mark.at],
+    );
+    stock = Math.max(0, stock + Number(since!.delta));
+  }
+  const id = await addTransaction(tx, businessId, { kind: "adjustment" }, mark);
   await addItem(tx, id, { ...current, name: product.name, unit: product.unit }, stock - current.stock);
+  await tx.query("update products set needs_count = false where id = $1", [product.id]);
 }
 
-export async function recordExpense(tx: Queryable, businessId: string, amountCents: number, note: string, actionId?: string) {
-  await addTransaction(tx, businessId, { kind: "expense", totalCents: amountCents, note, actionId });
+export async function recordExpense(tx: Queryable, businessId: string, amountCents: number, note: string, mark: Mark = {}) {
+  await addTransaction(tx, businessId, { kind: "expense", totalCents: amountCents, note }, mark);
 }
 
 export interface HistoryEntry {
@@ -201,7 +234,7 @@ export async function listHistory(
 }
 
 /** Reverses an entry and puts the stock back. The entry stays in the history, marked as undone. */
-export async function voidTransaction(tx: Queryable, businessId: string, id: string): Promise<void> {
+export async function voidTransaction(tx: Queryable, businessId: string, id: string, short?: Product[]): Promise<void> {
   const rows = await tx.query(
     "update transactions set voided_at = now() where business_id = $1 and id = $2 and voided_at is null returning id, customer_id",
     [businessId, id],
@@ -215,7 +248,11 @@ export async function voidTransaction(tx: Queryable, businessId: string, id: str
     const delta = Number(item.stock_delta);
     const stock = await tx.query("select * from products where id = $1 for update", [item.product_id]);
     const product = toProduct(stock[0]!);
-    if (product.stock - delta < 0) throw new ShopError("not_enough_stock", product);
+    if (product.stock - delta < 0) {
+      if (!short) throw new ShopError("not_enough_stock", product);
+      await coverShortfall(tx, businessId, product, delta - product.stock);
+      short.push(product);
+    }
     await tx.query("update products set stock = stock - $2 where id = $1", [product.id, delta]);
   }
 }

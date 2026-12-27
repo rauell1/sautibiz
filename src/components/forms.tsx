@@ -1,9 +1,28 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { FormState } from "@/app/actions";
+import { ui } from "@/lib/ui";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
+
+const PATIENCE = 20_000;
+
+/** Without this, a lost connection would replace the whole page with an error, or leave the button silent for ever. */
+const answered = (action: Action): Action => async (state, form) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([action(state, form), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("too slow")), PATIENCE); })]);
+  } catch (error) {
+    // Next.js uses errors to open another page.
+    unstable_rethrow(error);
+    const values = Object.fromEntries([...form].filter((entry): entry is [string, string] => typeof entry[1] === "string" && !/password|current|next/i.test(entry[0])));
+    return { message: ui(document.documentElement.lang === "sw" ? "sw" : "en").offline, values };
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /** A form that announces its result, and moves to the first mistake when there is one. */
 export function ActionForm({
@@ -15,7 +34,7 @@ export function ActionForm({
   children: (state: FormState, pending: boolean) => ReactNode;
   className?: string;
 }) {
-  const [state, run, pending] = useActionState(action, {});
+  const [state, run, pending] = useActionState(answered(action), {});
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.errors) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();

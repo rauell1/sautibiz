@@ -22,8 +22,13 @@ export async function fakeSpeech(page: Page) {
     Object.defineProperty(window, "speechSynthesis", {
       value: {
         getVoices: () => [{ lang: "en-KE" }, { lang: "sw-KE" }],
-        speak(u: any) { w.spoken.push(u.text); setTimeout(() => u.onend?.(), 5); },
-        cancel() {}, addEventListener() {}, removeEventListener() {},
+        speak(u: any) { 
+          w.spoken.push(u.text);
+          // A test can hold the voice in the middle of a sentence, and let it finish later.
+          w.finishSpeaking = () => u.onend?.();
+          if (!w.holdVoice) setTimeout(w.finishSpeaking, 5);
+        },
+        cancel() { w.cancelled = (w.cancelled ?? 0) + 1; }, addEventListener() {}, removeEventListener() {},
       },
     });
   });

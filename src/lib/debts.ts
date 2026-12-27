@@ -1,5 +1,5 @@
 import type { Queryable } from "./db";
-import { ShopError } from "./shop";
+import { ShopError, type Mark } from "./shop";
 
 /** The debt book. As in shop.ts, every query takes the business id. */
 
@@ -51,19 +51,19 @@ export async function lockOwed(tx: Queryable, businessId: string, customerId: st
 }
 
 /** Writes down money a customer owes. Must run inside a transaction. */
-export async function recordDebt(tx: Queryable, businessId: string, customerId: string, amountCents: number, note: string, actionId?: string) {
+export async function recordDebt(tx: Queryable, businessId: string, customerId: string, amountCents: number, note: string, mark: Mark = {}) {
   await tx.query(
-    "insert into transactions (business_id, action_id, kind, note, total_cents, customer_id) values ($1, $2, 'debt', $3, $4, $5)",
-    [businessId, actionId ?? null, note, amountCents, customerId],
+    "insert into transactions (id, business_id, action_id, kind, note, total_cents, customer_id, created_at) values (coalesce($2::uuid, gen_random_uuid()), $1, $2, 'debt', $3, $4, $5, coalesce($6::timestamptz, clock_timestamp()))",
+    [businessId, mark.id ?? null, note, amountCents, customerId, mark.at ?? null],
   );
 }
 
 /** Takes a payment off a debt. A payment larger than the debt is refused. Must run inside a transaction. */
-export async function recordPayment(tx: Queryable, businessId: string, customerId: string, amountCents: number, actionId?: string) {
+export async function recordPayment(tx: Queryable, businessId: string, customerId: string, amountCents: number, mark: Mark = {}) {
   if (amountCents > (await lockOwed(tx, businessId, customerId))) throw new ShopError("paid_too_much");
   await tx.query(
-    "insert into transactions (business_id, action_id, kind, total_cents, customer_id) values ($1, $2, 'payment', $3, $4)",
-    [businessId, actionId ?? null, amountCents, customerId],
+    "insert into transactions (id, business_id, action_id, kind, total_cents, customer_id, created_at) values (coalesce($2::uuid, gen_random_uuid()), $1, $2, 'payment', $3, $4, coalesce($5::timestamptz, clock_timestamp()))",
+    [businessId, mark.id ?? null, amountCents, customerId, mark.at ?? null],
   );
 }
 

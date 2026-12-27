@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { demoAction } from "@/app/actions";
 import { Awning } from "./awning";
@@ -27,6 +28,9 @@ export function publicMetadata(lang: Lang, path: string, title?: string): Metada
   };
 }
 
+/** The app adds this to its browser name, so the website does not offer the app inside the app. */
+export const insideApp = async () => (await headers()).get("user-agent")?.includes("SautiBizAndroid") ?? false;
+
 /** The two ways in: a shop of one's own, or a practice shop that needs no account. */
 export function StartButtons({ lang }: { lang: Lang }) {
   const t = front(lang);
@@ -39,11 +43,11 @@ export function StartButtons({ lang }: { lang: Lang }) {
 }
 
 /** Header and footer for the pages people see before they sign in, with a language switch that stays on the same page. */
-export function PublicShell({ lang, path, narrow, wide, children }: { lang: Lang; path: string; narrow?: boolean; wide?: boolean; children: React.ReactNode }) {
+export async function PublicShell({ lang, path, narrow, wide, children }: { lang: Lang; path: string; narrow?: boolean; wide?: boolean; children: React.ReactNode }) {
   const t = front(lang);
   const other: Lang = lang === "sw" ? "en" : "sw";
   const link = (href: string, text: string) => ({ href: withLang(href, lang), text });
-  const about = [link("/#how", t.links.how), link("/#who", t.links.who), link("/questions", t.links.questions)];
+  const about = [link("/#how", t.links.how), link("/#who", t.links.who), link("/questions", t.links.questions), ...((await insideApp()) ? [] : [link("/android", t.links.app)])];
   return (
     <div lang={lang} className="site">
       <header className="site-bar">

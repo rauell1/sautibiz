@@ -142,9 +142,19 @@ function swahili(w: string[], i: number): Parsed {
   return { value: total, next: at };
 }
 
+/** Kiswahili that speech recognition writes as one word, or splits, in the way real phones do it. */
+const DIGIT = "moja|mbili|tatu|nne|tano|sita|saba|nane|tisa";
+const MISHEARD: [RegExp, string][] = [
+  [new RegExp(`\\bmi ?y?a ?(${DIGIT})\\b`, "g"), "mia $1"],
+  [new RegExp(`\\belfu(${DIGIT})\\b`, "g"), "elfu $1"],
+  [/\b(nime uza|nimezuza|nimeza)\b/g, "nimeuza"],
+  [/\b(nime tumia|nimetomia)\b/g, "nimetumia"],
+  [/\banadeni\b/g, "ana deni"],
+];
+
 /** Lower-cases, removes accents and punctuation, and separates digits from letters. Commas stay. */
 export function words(text: string): string[] {
-  return text
+  const plain = text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -157,8 +167,8 @@ export function words(text: string): string[] {
     .replace(/\.(?!\d)/g, " ")
     .replace(/,/g, " , ")
     .replace(/[^a-z0-9., ]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
+    .replace(/\s+/g, " ");
+  return MISHEARD.reduce((said, [heard, meant]) => said.replace(heard, meant), plain).split(" ").filter(Boolean);
 }
 
 /** Splits text into words and turns each spoken number, in either language, into one token. */
