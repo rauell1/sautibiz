@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { matchProduct, productsMentioned } from "@/lib/language/match";
 import { tokenize } from "@/lib/language/numbers";
+import { pickHeard } from "@/components/hints";
+import { readDebt } from "@/lib/language/debts";
 import { parseCommand, readDecision } from "@/lib/language/parse";
 
 const value = (text: string) => tokenize(text).filter((t) => t.value !== undefined).map((t) => t.value);
@@ -93,4 +95,35 @@ describe("product matching", () => {
   it("finds nothing for a stranger", () => expect(names("cement")).toEqual([]));
   it("finds products inside a message", () =>
     expect(productsMentioned("Hi, do you have cooking oil and brown sugar available?", shop).map((p) => p.name)).toEqual(["Brown sugar", "Cooking oil"]));
+});
+
+/* What a real phone heard when the owner spoke to it. */
+describe("speech from a real phone", () => {
+  const names = ["Sugar", "sukari", "Milk", "maziwa", "Bread", "mkate"];
+  const understood = (...guesses: string[]) => {
+    const heard = pickHeard(guesses, names);
+    return readDebt(heard) ?? parseCommand(heard);
+  };
+  const sale = (product: string, quantity: number) => ({ intent: "record_sale", items: [{ product, quantity, totalCents: null }] });
+  it("prefers a guess that makes sense", () =>
+    expect(understood("salt to Sugar", "sold to Sugar", "sold two sugar")).toEqual(sale("sugar", 2)));
+  it("keeps the likeliest guess when several make sense", () =>
+    expect(pickHeard(["sold two sugar", "sold ten sugar"], names)).toBe("sold two sugar"));
+  it("keeps a yes", () => expect(pickHeard(["yes", "yes sir"], names)).toBe("yes"));
+  it.each([
+    [["mimosa maziwa mawili", "nimeza maziwa mawili", "limousa maziwa mawili"]],
+    [["nime uza maziwa mawili", "nimezuza maziwa mawili", "nimeza maziwa mawili"]],
+  ])("hears a sale of milk in %s", (guesses) => expect(understood(...guesses)).toEqual(sale("maziwa", 2)));
+  it.each([
+    [["nimetumia shilingi miyambili kwa usafiri", "nimetumia shilingi miambili kwa usafiri"], "usafiri"],
+    [["nimetumia shilingi mi ambili kwa usafiri"], "usafiri"],
+    [["nimetomia shilingi miyambili kwa wasafiri", "nimetomia shilingi miyambili kwa osafiri"], "wasafiri"],
+  ])("hears two hundred shillings in %s", (guesses, note) =>
+    expect(understood(...guesses)).toEqual({ intent: "record_expense", amountCents: 20000, note }));
+  it("hears who owes money", () =>
+    expect(understood("Nani anadeni language", "Nanny and adeni language", "Nani anadeni langu")).toEqual({ intent: "list_debts" }));
+  it("does not take a vague word for a product", () => {
+    expect(understood("I would want to buy something")).toEqual({ intent: "unknown" });
+    expect(understood("nimeuza kitu")).toEqual({ intent: "unknown" });
+  });
 });

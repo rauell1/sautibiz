@@ -17,6 +17,9 @@ export const FILLER = new Set([
   "kiasi", "gani", "stoo", "stoki", "hisa", "duka", "dukani", "kwenye", "katika", "how", "many", "much", "got",
 ]);
 
+/** "I want to buy something" names no product. */
+const VAGUE = /^(something|anything|things?|stuff|kitu|vitu)$/;
+
 const has = (text: string, pattern: RegExp) => pattern.test(text);
 
 function periodIn(text: string): Period {
@@ -64,7 +67,7 @@ function readItem(tokens: Token[]): SpokenItem | null {
   let quantity = at >= 0 ? body[at]!.value! : null;
   if (quantity === null && body.some((t) => t.text === "a" || t.text === "an")) quantity = 1;
   const product = phrase(at >= 0 ? body.filter((_, i) => i !== at) : body);
-  if (!product) return null;
+  if (!product || VAGUE.test(product)) return null;
   const totalCents =
     money.amount === null ? null : cents(money.each && quantity ? money.amount * quantity : money.amount);
   return { product, quantity, totalCents };
