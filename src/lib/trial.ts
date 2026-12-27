@@ -7,7 +7,7 @@ import { speaker, type SaleLine } from "./say";
 import type { Lang, Product, SpokenItem } from "./types";
 import { front } from "./ui";
 
-export interface TrialReply { text: string; kind: "answer" | "question" | "saved"; confirm?: boolean; options?: string[]; expectsAnswer: boolean }
+export interface TrialReply { text: string; aloud?: string; kind: "answer" | "question" | "saved"; confirm?: boolean; options?: string[]; expectsAnswer: boolean }
 
 /**
  * The assistant on the home page. It uses the same built-in language rules as
@@ -43,7 +43,7 @@ export function createTrial(lang: Lang): (text: string) => TrialReply {
     }
     if (!lines.length) return answer(t.trialStart);
     asked = lines;
-    return { text: say.askSale(lines, total(lines)), kind: "question", confirm: true, expectsAnswer: true };
+    return { text: say.askSale(lines, total(lines)), aloud: say.askSaleAloud(lines, total(lines)), kind: "question", confirm: true, expectsAnswer: true };
   };
 
   return (text) => {

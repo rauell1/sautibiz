@@ -91,6 +91,8 @@ export type Command =
 export type ReplyKind = "answer" | "question" | "saved" | "problem";
 export interface AssistantReply {
   text: string;
+  /** Fewer words for the voice, when the owner waits for it to finish. The screen always has the whole text. */
+  aloud?: string;
   kind: ReplyKind;
   /** Set while the assistant waits for a yes or no. */
   confirmId?: string;

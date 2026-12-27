@@ -31,6 +31,21 @@ describe("recording a sale", () => {
     expect((await say("How much have I sold today?")).text).toContain("KES 1,120, from 1 sale.");
   });
 
+  it("asks aloud in fewer words, with the same goods and total", async () => {
+    const en = talk(await testShop(db));
+    expect((await en("sold 2 sugar")).aloud).toBe("2 Sugar, KES 320. Save it?");
+    // An unanswered sale that is dropped must be heard too.
+    const second = await en("sold 3 sugar and 2 cooking oil");
+    expect(second.aloud).toBe(`${second.text.split(" You sold")[0]} 3 Sugar and 2 Cooking oil, KES 1,120. Save it?`);
+    // Without its unit, part of one would be hard to understand.
+    expect((await en("sold 1.5 litres of cooking oil")).aloud).toContain("1.5 litres of Cooking oil, KES 480. Save it?");
+    // Everything else is read as it is written, and so is a sale that adds to a debt.
+    expect((await en("Mary took two sugar on credit")).aloud).toBeUndefined();
+    expect((await en("how much is cooking oil")).aloud).toBeUndefined();
+    const sw = talk(await testShop(db, { language: "sw" }));
+    expect((await sw("Nimeuza sukari mbili")).aloud).toBe("Sugar 2, KES 320. Nihifadhi?");
+  });
+
   it("changes nothing on no", async () => {
     const b = await testShop(db);
     await talk(b)("sold 2 sugar");

@@ -24,6 +24,8 @@ export type Backend = (input: { text: string; actionId?: string; quick?: AskOpti
 interface Assistant {
   t: UiText;
   state: SpeakState;
+  /** True while a spoken reply is read that the app will listen after. */
+  willListen: boolean;
   turns: Turn[];
   /** What the microphone has picked up so far. */
   hearing: string;
@@ -54,6 +56,7 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
   const router = useRouter();
   const path = usePathname();
   const [state, setState] = useState<SpeakState>("idle");
+  const [willListen, setWillListen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [hearing, setHearing] = useState("");
   const [notice, setNotice] = useState("");
@@ -77,13 +80,15 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
     (reply: AssistantReply, byVoice: boolean) => {
       // TalkBack is about to read the reply. The app stays quiet, and does not listen to TalkBack either.
       if (screenReaderOn()) return setState("idle");
+      const listens = byVoice && (reply.expectsAnswer || handsFree);
       const next = () => {
         setState("idle");
-        if (byVoice && (reply.expectsAnswer || handsFree)) listenRef.current();
+        if (listens) listenRef.current();
       };
       if (!settings.speak) return next();
       setState("speaking");
-      speak(reply.text, language, rate, next);
+      setWillListen(listens);
+      speak(reply.aloud ?? reply.text, language, rate, next);
     },
     [handsFree, language, rate, settings.speak],
   );
@@ -231,7 +236,7 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
 
   const latest = turns[0]?.reply;
   const value: Assistant = {
-    t, state, turns, hearing, notice, silent, onPhone: Boolean(backend), open, field, button, ask,
+    t, state, willListen: willListen && state === "speaking", turns, hearing, notice, silent, onPhone: Boolean(backend), open, field, button, ask,
     answer: (text, actionId) => {
       answered.current = true;
       return ask(text, { actionId, byVoice: spoken.current });
@@ -240,7 +245,7 @@ export function AssistantProvider({ t, settings, backend, children }: { t: UiTex
       if (state === "listening") recognition.current?.stop();
       else if (state !== "thinking") listen();
     },
-    repeat: () => { if (latest) say(latest, false); },
+    repeat: () => { if (latest) say({ ...latest, aloud: undefined }, false); },
     hush: () => { stopSpeaking(); setState("idle"); },
     dismiss: () => { quiet(); setOpen(false); },
   };

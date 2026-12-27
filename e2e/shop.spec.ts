@@ -24,6 +24,59 @@ test("records a sale by voice, including the spoken yes", async ({ page }) => {
   await expect(reply).toContainText("You have 17 packets of Sugar remaining.");
 });
 
+test("says it will listen after a question, and lets the owner answer sooner", async ({ page }) => {
+  await fakeSpeech(page);
+  await openPracticeShop(page);
+  await page.evaluate(() => { (window as any).holdVoice = true; });
+  const reply = page.getByRole("region", { name: "Reply" });
+  const yellow = page.getByRole("button", { name: "Press and speak" });
+  const wait = page.getByText("Wait, I will listen when I finish speaking.");
+  const finish = () => page.evaluate(() => (window as any).finishSpeaking());
+
+  await yellow.click();
+  await hear(page, "sold two sugar");
+  // The screen has the whole question, the voice a shorter one.
+  await expect(reply).toContainText("You sold 2 packets of Sugar. The total is KES 320. Shall I save it?");
+  expect((await page.evaluate(() => (window as any).spoken)).slice(-2).join(" ")).toBe("2 Sugar, KES 320. Save it?");
+  await expect(wait).toBeVisible();
+  expect(await listening(page)).toBe(1);
+  await expectAccessible(page);
+
+  // Left alone, it listens once the voice is done.
+  await finish();
+  await expect.poll(() => listening(page)).toBe(2);
+  await expect(wait).toBeHidden();
+  await hear(page, "no");
+  await expect(reply).toContainText("Nothing was changed");
+  await expect(wait).toBeHidden();
+  await finish();
+
+  // The yellow button cuts the question short.
+  await yellow.click();
+  await hear(page, "sold two sugar");
+  await expect(wait).toBeVisible();
+  const before = await page.evaluate(() => [(window as any).listening, (window as any).cancelled]);
+  await yellow.click();
+  await expect(wait).toBeHidden();
+  expect(await listening(page)).toBe(before[0] + 1);
+  expect(await page.evaluate(() => (window as any).cancelled)).toBeGreaterThan(before[1]);
+  // The voice that was cut short must not start listening a second time.
+  await finish();
+  expect(await listening(page)).toBe(before[0] + 1);
+  await hear(page, "yes");
+  await expect(reply).toContainText("Your sale has been recorded.");
+
+  // Asked to say it again, it reads everything that is on the screen.
+  await page.getByLabel("Or type it").fill("sold two sugar");
+  await page.keyboard.press("Enter");
+  await expect(reply).toContainText("Shall I save it?");
+  await expect(wait).toBeHidden();
+  await finish();
+  await page.getByRole("button", { name: "Say it again" }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).spoken.slice(-3).join(" ")))
+    .toBe("You sold 2 packets of Sugar. The total is KES 320. Shall I save it?");
+});
+
 test("works in Kiswahili from the first page", async ({ page }) => {
   await fakeSpeech(page);
   await openPracticeShop(page, "sw");

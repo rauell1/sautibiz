@@ -1,5 +1,5 @@
 import type { Goods, SetupStep } from "./language/setup";
-import { amountOf, amountOfProduct, howMany, unitName } from "./language/units";
+import { amountOf, amountOfProduct, formatNumber, howMany, unitName } from "./language/units";
 import type { Customer } from "./debts";
 import type { HistoryEntry, Report } from "./shop";
 import type { Lang, Period, Product } from "./types";
@@ -78,6 +78,13 @@ export function speaker(lang: Lang, currency: string, onPhone = false) {
       en
         ? `You sold ${goods(lines)}. The total is ${m(total)}. Shall I save it?`
         : `Umeuza ${goods(lines)}. Jumla ni ${m(total)}. Nihifadhi?`,
+    /** The same question for the voice. The owner waits for it to end before answering, so it leaves out what the screen shows. */
+    askSaleAloud: (lines: SaleLine[], total: number) => {
+      // Part of one needs its unit: "1.5 litres of Cooking oil".
+      const short = list(lines.map(({ product: p, quantity: n }) =>
+        !Number.isInteger(n) ? of(p, n) : en ? `${formatNumber(n)} ${p.name}` : `${p.name} ${formatNumber(n)}`), lang);
+      return `${short}, ${m(total)}. ${en ? "Save it?" : "Nihifadhi?"}`;
+    },
     askCredit: (lines: SaleLine[], total: number, who: string, owed: number | null) =>
       (en
         ? `${who} takes ${goods(lines)} on credit. The total is ${m(total)}.`

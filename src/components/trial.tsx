@@ -54,7 +54,7 @@ export function Trial({ lang }: { lang: Lang }) {
       return next();
     }
     setState("speaking");
-    speak(answer.text, lang, 1, next);
+    speak(answer.aloud ?? answer.text, lang, 1, next);
   };
 
   const listen = () => {
@@ -115,6 +115,7 @@ export function Trial({ lang }: { lang: Lang }) {
                 {current.options.map((option) => <button type="button" key={option} onClick={() => choose(option)}>{option}</button>)}
               </div>
             )}
+            {state === "speaking" && current?.expectsAnswer && <p className="note">{words.willListen}</p>}
             {notice && <p className="note" aria-hidden="true">{notice}</p>}
             <form
               onSubmit={(event) => {

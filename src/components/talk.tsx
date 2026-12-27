@@ -21,7 +21,7 @@ export const Said = ({ who, text }: { who: string; text: string }) => (
 
 /** What was heard, the reply, and the buttons that answer it. */
 function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
-  const { t, turns, state, silent, onPhone, answer, repeat, hush } = useAssistant();
+  const { t, turns, state, willListen, silent, onPhone, answer, repeat, hush } = useAssistant();
   const latest = turns[0];
   const current = latest?.reply;
   return (
@@ -47,6 +47,8 @@ function Reply({ empty, live }: { empty?: string; live?: "polite" | "off" }) {
           {state === "speaking" ? t.stopSpeaking : t.repeat}
         </button>
       )}
+      {/* Below the buttons, so they stay where they are when it goes away. */}
+      {willListen && <p className="note">{t.willListen}</p>}
     </>
   );
 }

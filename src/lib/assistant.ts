@@ -107,8 +107,10 @@ export async function respond(
 
   const { plan, question, sure } = outcome;
   const direct = waitsForYes(plan) && plan.do !== "send" && plan.do !== "undo" && !business.settings.confirm && sure;
+  const dropped = open && waitsForYes(open.command) ? say.dropped() : "";
   const asked: AssistantReply = {
-    text: (open && waitsForYes(open.command) ? say.dropped() : "") + question.text,
+    text: dropped + question.text,
+    aloud: question.aloud && dropped + question.aloud,
     kind: "question",
     options: question.options,
     expectsAnswer: true,
@@ -236,7 +238,7 @@ function fillGap(gap: Extract<Plan, { do: "ask" }>, text: string, products: Prod
 
 type Outcome =
   | { answer: AssistantReply }
-  | { plan: Plan; question: { text: string; options?: string[] }; sure: boolean };
+  | { plan: Plan; question: { text: string; aloud?: string; options?: string[] }; sure: boolean };
 
 /** Answers a question straight away, or works out the exact change to ask about. */
 async function prepare(
@@ -333,7 +335,7 @@ async function prepare(
           sure: found.sure && sameName(command.customer, who.customer),
         };
       }
-      return { plan: { do: "sale", lines }, question: { text: say.askSale(found.lines, total) }, sure: found.sure };
+      return { plan: { do: "sale", lines }, question: { text: say.askSale(found.lines, total), aloud: say.askSaleAloud(found.lines, total) }, sure: found.sure };
     }
     case "add_stock": {
       const found = findAll(command.items);
